@@ -1,0 +1,930 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Dhanexa Technologies registered portal user profile, login history, status, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 15, "pattern": "^$|^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$" },
+        "organization": { "type": "string", "maxLength": 200 },
+        "designation": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["user"] },
+        "active": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "lastLoginAt": { "type": "string", "maxLength": 40 },
+        "lastLogoutAt": { "type": "string", "maxLength": 40 },
+        "loginHistory": { "type": "array" },
+        "logoutHistory": { "type": "array" },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "consentWithdrawnAt": { "type": "string", "maxLength": 40 },
+        "settings": { "type": "object" }
+      },
+      "required": ["email", "displayName", "role", "active", "createdAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Role-based access control directory mapping authenticated UIDs to super_admin, sales_admin, or content_admin, including live login/logout session telemetry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin", "sales_admin", "content_admin", "hr_admin"] },
+        "active": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "lastLoginAt": { "type": "string", "maxLength": 40 },
+        "lastLogoutAt": { "type": "string", "maxLength": 40 },
+        "loginHistory": { "type": "array" },
+        "logoutHistory": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["email", "displayName", "role", "active", "createdAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Enquiry, live demo booking, or case study consultation submitted by visitors or authenticated users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "demo_scheduled", "in_discussion", "closed"] },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "type": { "type": "string", "enum": ["general_enquiry", "demo_request"] },
+        "preferredDate": { "type": "string", "maxLength": 10, "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "preferredTime": { "type": "string", "maxLength": 60 },
+        "institutionType": { "type": "string", "maxLength": 120 },
+        "caseStudyId": { "type": "string", "maxLength": 120 },
+        "caseStudyTitle": { "type": "string", "maxLength": 200 },
+        "projectScale": { "type": "string", "maxLength": 120 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "assignedToUid": { "type": "string", "maxLength": 128 },
+        "assignedToEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "followUpDate": { "type": "string", "maxLength": 10, "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "consentGiven": { "type": "boolean" },
+        "consentTimestamp": { "type": "string", "maxLength": 40 },
+        "privacyNoticeVersion": { "type": "string", "maxLength": 40 },
+        "consentPurpose": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "name", "phone", "email", "organization", "serviceId", "serviceName", "status", "type", "userId", "createdAt"]
+    },
+    "PartnerApplication": {
+      "title": "PartnerApplication",
+      "description": "Partnership, distribution, or engineering collaboration application.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "designation": { "type": "string", "maxLength": 120 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$" },
+        "category": { "type": "string", "enum": ["academic_college", "enterprise_solution", "ai_nlp_researcher", "engineering_talent", "investor_ecosystem", "channel_distributor"] },
+        "city": { "type": "string", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 300 },
+        "timeline": { "type": "string", "enum": ["immediate", "1_month", "exploring"] },
+        "collaborationProposal": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "shortlisted", "partnered", "archived"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "assignedToUid": { "type": "string", "maxLength": 128 },
+        "followUpDate": { "type": "string", "maxLength": 10, "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "consentGiven": { "type": "boolean" },
+        "consentTimestamp": { "type": "string", "maxLength": 40 },
+        "privacyNoticeVersion": { "type": "string", "maxLength": 40 },
+        "consentPurpose": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "fullName", "organization", "email", "phone", "category", "timeline", "status", "userId", "createdAt"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "Dhanexa service vertical stored dynamically in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "category": { "type": "string", "enum": ["Educational Technology", "Core Engineering", "Growth & Marketing", "Artificial Intelligence"] },
+        "audience": { "type": "string", "maxLength": 500 },
+        "overview": { "type": "string", "maxLength": 2500 },
+        "benefits": { "type": "array" },
+        "keyFeatures": { "type": "array" },
+        "process": { "type": "array" },
+        "recommendedFor": { "type": "array" },
+        "iconName": { "type": "string", "maxLength": 60 },
+        "order": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "deletedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "title", "tagline", "category", "overview", "iconName", "order", "published", "createdAt"]
+    },
+    "PortfolioCaseStudy": {
+      "title": "PortfolioCaseStudy",
+      "description": "Client transformation case study with Storage-backed banner image.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "client": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 2500 },
+        "metrics": { "type": "array" },
+        "technologies": { "type": "array" },
+        "image": { "type": "string", "maxLength": 2000 },
+        "order": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "deletedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "serviceId", "title", "client", "category", "summary", "image", "order", "published", "createdAt"]
+    },
+    "VisitorDailyStat": {
+      "title": "VisitorDailyStat",
+      "description": "Anonymous daily website visitor counter keyed by YYYY-MM-DD (zero personal data).",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "count": { "type": "number" }
+      },
+      "required": ["date", "count"]
+    },
+    "VisitorTotalStat": {
+      "title": "VisitorTotalStat",
+      "description": "Anonymous all-time website visitor counter stored at stats/total (zero personal data).",
+      "type": "object",
+      "properties": {
+        "count": { "type": "number" }
+      },
+      "required": ["count"]
+    },
+    "SiteSeoConfig": {
+      "title": "SiteSeoConfig",
+      "description": "Search engine metadata, OpenGraph social share tags, Twitter Card settings, and canonical URL stored under settings/site.seo.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 320 },
+        "keywords": { "type": "string", "maxLength": 400 },
+        "ogTitle": { "type": "string", "maxLength": 160 },
+        "ogDescription": { "type": "string", "maxLength": 320 },
+        "ogImage": { "type": "string", "maxLength": 1000 },
+        "ogSiteName": { "type": "string", "maxLength": 120 },
+        "ogType": { "type": "string", "enum": ["website", "article", "organization"] },
+        "ogUrl": { "type": "string", "maxLength": 500 },
+        "twitterCard": { "type": "string", "enum": ["summary_large_image", "summary"] },
+        "twitterTitle": { "type": "string", "maxLength": 160 },
+        "twitterDescription": { "type": "string", "maxLength": 320 },
+        "twitterImage": { "type": "string", "maxLength": 1000 },
+        "canonicalUrl": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "PlatformSetting": {
+      "title": "PlatformSetting",
+      "description": "Configuration document for site branding/SEO, live announcement broadcast banner, booking gate controls, email response templates, bootstrap sentinel, and restore snapshots.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "seo": { "type": "object", "$ref": "#/entities/SiteSeoConfig" },
+        "announcementBanner": { "type": "object" },
+        "bookingsPaused": { "type": "boolean" },
+        "bookingsPausedMessage": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "EmailTemplatesSetting": {
+      "title": "EmailTemplatesSetting",
+      "description": "Customizable pre-defined admin email templates for New, Reviewed, and Scheduled leads stored at settings/email_templates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["email_templates"] },
+        "templates": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "templates", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable append-only audit trail recording every admin action.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "actorRole": { "type": "string", "enum": ["super_admin", "sales_admin", "content_admin", "hr_admin", "employee_staff"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetCollection": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 250 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetCollection", "createdAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Company employee profile managed by HR Admin or Super Admin; active==true grants /employee portal access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$" },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "joiningDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "active": { "type": "boolean" },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "address": { "type": "string", "maxLength": 400 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 20 },
+        "bankAccountHolder": { "type": "string", "maxLength": 160 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "bankAccountNumber": { "type": "string", "maxLength": 24 },
+        "bankIfsc": { "type": "string", "maxLength": 20 },
+        "earnedLeaveBonus": { "type": "number", "minimum": 0, "maximum": 365 },
+        "earnedLeaveBonusNote": { "type": "string", "maxLength": 300 },
+        "earnedLeaveUpdatedAt": { "type": "string", "maxLength": 40 },
+        "earnedLeaveUpdatedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["employeeId", "fullName", "email", "phone", "department", "designation", "joiningDate", "active", "createdAt", "updatedAt", "createdByUid"]
+    },
+    "EmployeeIdIndex": {
+      "title": "EmployeeIdIndex",
+      "description": "Uniqueness lock mapping normalized employeeId to employee Firebase UID or pending invite email inside a creation transaction.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeUid": { "type": "string", "maxLength": 128 },
+        "pendingEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["employeeId", "employeeUid", "createdAt"]
+    },
+    "EmployeeInvite": {
+      "title": "EmployeeInvite",
+      "description": "Project-scoped HR pre-approval for an email that already has a Firebase Auth login in a shared Firebase project.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$" },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "joiningDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["employeeId", "fullName", "email", "phone", "department", "designation", "joiningDate", "active", "createdAt", "updatedAt", "createdByUid"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily punch-in and punch-out record stored at attendance/{uid}_{YYYY-MM-DD} using server timestamps with automatic 12:00 PM IST half-day classification.",
+      "type": "object",
+      "properties": {
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "workDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "punchInAt": { "type": "string" },
+        "punchOutAt": { "type": "string" },
+        "attendanceType": { "type": "string", "enum": ["full_day", "half_day"] },
+        "dayValue": { "type": "number", "enum": [0.5, 1] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "editedByUid": { "type": "string", "maxLength": 128 },
+        "editedAt": { "type": "string", "maxLength": 40 },
+        "editNote": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["employeeUid", "employeeId", "workDate", "punchInAt", "punchOutAt", "attendanceType", "dayValue", "createdAt"]
+    },
+    "LeaveApplication": {
+      "title": "LeaveApplication",
+      "description": "Employee leave request reviewed by HR Admin or Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "leaveType": { "type": "string", "enum": ["Casual", "Sick", "Other"] },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "days": { "type": "number" },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "reviewNote": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "leaveType", "startDate", "endDate", "days", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "LeaveQuotaGrant": {
+      "title": "LeaveQuotaGrant",
+      "description": "HR-granted earned leave credit or adjustment for employee performance or special terms.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "daysDelta": { "type": "number", "minimum": -365, "maximum": 365 },
+        "resultingEarnedLeave": { "type": "number", "minimum": 0, "maximum": 365 },
+        "category": { "type": "string", "enum": ["Performance", "Special Term", "Adjustment"] },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "year": { "type": "number", "minimum": 2020, "maximum": 2100 },
+        "grantedAt": { "type": "string", "maxLength": 40 },
+        "grantedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "grantedByName": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "daysDelta", "resultingEarnedLeave", "category", "reason", "year", "grantedAt", "grantedByUid"]
+    },
+    "Payslip": {
+      "title": "Payslip",
+      "description": "Monthly salary slip created by HR/Super Admin. Strictly readable only by the owning employee or HR/Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "monthKey": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "basicPay": { "type": "number" },
+        "hra": { "type": "number" },
+        "allowances": { "type": "number" },
+        "bonus": { "type": "number" },
+        "pfDeduction": { "type": "number" },
+        "taxDeduction": { "type": "number" },
+        "otherDeductions": { "type": "number" },
+        "grossPay": { "type": "number" },
+        "totalDeductions": { "type": "number" },
+        "netPay": { "type": "number" },
+        "paymentDate": { "type": "string", "maxLength": 10 },
+        "paymentMode": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "pdfUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "department", "designation", "monthKey", "basicPay", "hra", "allowances", "bonus", "pfDeduction", "taxDeduction", "otherDeductions", "grossPay", "totalDeductions", "netPay", "createdAt", "updatedAt", "createdByUid"]
+    },
+    "AttendanceCorrection": {
+      "title": "AttendanceCorrection",
+      "description": "Employee request to correct a missed or inaccurate daily punch time, reviewed by HR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "workDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "requestedPunchIn": { "type": "string", "minLength": 5, "maxLength": 5 },
+        "requestedPunchOut": { "type": "string", "maxLength": 5 },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "reviewNote": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "workDate", "requestedPunchIn", "requestedPunchOut", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "CompanyHoliday": {
+      "title": "CompanyHoliday",
+      "description": "Official annual holiday entry visible to active employees and managed by HR/Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["National", "State", "Company", "Optional"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "date", "name", "type", "createdAt", "updatedAt", "createdByUid"]
+    },
+    "CompanyNotice": {
+      "title": "CompanyNotice",
+      "description": "Company-wide announcement or policy update posted by HR/Super Admin with optional Image or PDF attachment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "pinned": { "type": "boolean" },
+        "publishedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 160 },
+        "attachmentId": { "type": "string", "maxLength": 128 },
+        "attachmentUrl": { "type": "string", "maxLength": 1500 },
+        "attachmentName": { "type": "string", "maxLength": 240 },
+        "attachmentMimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"] },
+        "attachmentKind": { "type": "string", "enum": ["image", "pdf"] },
+        "attachmentSize": { "type": "number" }
+      },
+      "required": ["id", "title", "body", "category", "priority", "pinned", "publishedAt", "createdAt", "updatedAt", "createdByUid"]
+    },
+    "NoticeAttachment": {
+      "title": "NoticeAttachment",
+      "description": "Firestore-backed binary metadata and inline/chunked payload for Company Notice Image or PDF attachments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"] },
+        "kind": { "type": "string", "enum": ["image", "pdf"] },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "inlineData": { "type": "string", "maxLength": 550000 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "fileName", "mimeType", "kind", "sizeBytes", "chunkCount", "createdAt", "createdByUid"]
+    },
+    "NoticeAttachmentChunk": {
+      "title": "NoticeAttachmentChunk",
+      "description": "Indexed base64 chunk belonging to a NoticeAttachment document.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 550000 }
+      },
+      "required": ["index", "data"]
+    },
+    "EmployeeNoticeRead": {
+      "title": "EmployeeNoticeRead",
+      "description": "Per-employee read acknowledgment marker for a company notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "noticeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "readAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "employeeUid", "noticeId", "readAt"]
+    },
+    "EmployeeDocument": {
+      "title": "EmployeeDocument",
+      "description": "Private HR document (Offer Letter, Appointment Letter, ID Card, Experience Letter) readable only by the owning employee or HR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Offer Letter", "Appointment Letter", "ID Card", "Experience Letter", "Salary Certificate", "Policy", "Other"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "fileUrl": { "type": "string", "maxLength": 1500 },
+        "fileId": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "fileMimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"] },
+        "fileKind": { "type": "string", "enum": ["image", "pdf"] },
+        "fileSize": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "uploadedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "uploadedByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "category", "title", "uploadedAt", "createdAt", "updatedAt", "uploadedByUid"]
+    },
+    "EmployeeDocumentFile": {
+      "title": "EmployeeDocumentFile",
+      "description": "Private binary file (PDF or Image) stored in Firestore and locked exclusively to HR Admins and the assigned active employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"] },
+        "kind": { "type": "string", "enum": ["image", "pdf"] },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "inlineData": { "type": "string", "maxLength": 550000 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "employeeUid", "fileName", "mimeType", "kind", "sizeBytes", "chunkCount", "createdAt", "createdByUid"]
+    },
+    "EmployeeDocumentFileChunk": {
+      "title": "EmployeeDocumentFileChunk",
+      "description": "Indexed base64 chunk belonging to a private EmployeeDocumentFile document.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 550000 }
+      },
+      "required": ["index", "data"]
+    },
+    "ResignationRequest": {
+      "title": "ResignationRequest",
+      "description": "Private employee resignation submission, enforced exit state machine, 5-item clearance checklist, letter attachments, status history, and archival metadata (internal HR notes isolated in hrPrivate subcollection).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reasonCategory": { "type": "string", "enum": ["better_opportunity", "personal", "higher_studies", "relocation", "health", "other"] },
+        "submittedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "proposedLastWorkingDay": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "approvedLastWorkingDay": { "type": "string", "maxLength": 10 },
+        "noticePeriodDays": { "type": "number" },
+        "reason": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["submitted", "under_review", "accepted", "notice_period", "completed", "rejected", "withdrawn"] },
+        "rejectionReason": { "type": "string", "maxLength": 600 },
+        "withdrawnBy": { "type": "string", "enum": ["employee", "hr"] },
+        "withdrawnNote": { "type": "string", "maxLength": 600 },
+        "exitChecklist": { "type": "object" },
+        "hrRemarks": { "type": "string", "maxLength": 600 },
+        "exitFeedback": { "type": "string", "maxLength": 600 },
+        "relievingLetterFileId": { "type": "string", "maxLength": 128 },
+        "relievingLetterName": { "type": "string", "maxLength": 240 },
+        "relievingLetterUrl": { "type": "string", "maxLength": 1500 },
+        "experienceLetterFileId": { "type": "string", "maxLength": 128 },
+        "experienceLetterName": { "type": "string", "maxLength": 240 },
+        "experienceLetterUrl": { "type": "string", "maxLength": 1500 },
+        "archived": { "type": "boolean" },
+        "archivedByUid": { "type": "string", "maxLength": 128 },
+        "archivedByName": { "type": "string", "maxLength": 160 },
+        "archivedAt": { "type": "string", "maxLength": 40 },
+        "archiveReason": { "type": "string", "maxLength": 400 },
+        "statusHistory": { "type": "array" },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "department", "designation", "submittedDate", "proposedLastWorkingDay", "noticePeriodDays", "reason", "status", "exitChecklist", "createdAt", "updatedAt"]
+    },
+    "ResignationInternalNotes": {
+      "title": "ResignationInternalNotes",
+      "description": "HR-only private notes for a resignation request; strictly unreadable by employees.",
+      "type": "object",
+      "properties": {
+        "resignationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["resignationId", "internalNotes", "updatedAt", "updatedByUid"]
+    },
+    "ResignationActiveLock": {
+      "title": "ResignationActiveLock",
+      "description": "Atomic sentinel keyed by employeeUid enforcing only one active resignation per employee.",
+      "type": "object",
+      "properties": {
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "activeResignationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["employeeUid", "activeResignationId", "updatedAt"]
+    },
+    "HrNotification": {
+      "title": "HrNotification",
+      "description": "In-app HR and employee notifications for resignation workflow events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientType": { "type": "string", "enum": ["employee", "hr"] },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "resignationId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "recipientType", "recipientUid", "title", "message", "read", "createdAt", "createdByUid"]
+    },
+    "ProfileUpdateRequest": {
+      "title": "ProfileUpdateRequest",
+      "description": "Private employee request to update phone, address, emergency contact, or salary bank details, pending HR approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 400 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 20 },
+        "bankAccountHolder": { "type": "string", "maxLength": 160 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "bankAccountNumber": { "type": "string", "maxLength": 24 },
+        "bankIfsc": { "type": "string", "maxLength": 20 },
+        "note": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "reviewNote": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "note", "status", "createdAt", "updatedAt"]
+    },
+    "DailyWorkReport": {
+      "title": "DailyWorkReport",
+      "description": "Employee daily work summary, hours worked, blockers, and next-day plan keyed by {employeeUid}_{YYYY-MM-DD}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reportDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "blockers": { "type": "string", "maxLength": 600 },
+        "nextPlan": { "type": "string", "maxLength": 600 },
+        "hoursWorked": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "employeeUid", "employeeId", "employeeName", "department", "designation", "reportDate", "summary", "hoursWorked", "createdAt", "updatedAt"]
+    },
+    "DataPrivacyRequest": {
+      "title": "DataPrivacyRequest",
+      "description": "India DPDP Act 2023 & DPDP Rules 2025 Data Principal request (erasure, consent withdrawal, correction, access, or grievance).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "userName": { "type": "string", "maxLength": 160 },
+        "requestType": { "type": "string", "enum": ["erasure", "consent_withdrawal", "correction", "data_access", "grievance"] },
+        "details": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed", "rejected"] },
+        "resolutionNote": { "type": "string", "maxLength": 1000 },
+        "resolvedByUid": { "type": "string", "maxLength": 128 },
+        "resolvedAt": { "type": "string", "maxLength": 40 },
+        "privacyNoticeVersion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "userEmail", "requestType", "status", "createdAt", "updatedAt"]
+    },
+    "CmsMedia": {
+      "title": "CmsMedia",
+      "description": "CMS banner/logo raster media uploaded by Content Admins and served via /api/media/cms/:mediaId.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "image/gif"] },
+        "inlineData": { "type": "string", "minLength": 1, "maxLength": 940000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 696320 },
+        "uploadedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "mimeType", "inlineData", "fileName", "sizeBytes", "uploadedByUid", "createdAt"]
+    },
+    "EmployeeArchive": {
+      "title": "EmployeeArchive",
+      "description": "Immutable exit archive preserving full employee join/exit details and HR history when removed from the active HR/Admin portal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "designation": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "joiningDate": { "type": "string", "maxLength": 20 },
+        "joinedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "address": { "type": "string", "maxLength": 400 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 20 },
+        "bankAccountHolder": { "type": "string", "maxLength": 160 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "bankAccountNumber": { "type": "string", "maxLength": 24 },
+        "bankIfsc": { "type": "string", "maxLength": 20 },
+        "earnedLeaveBonus": { "type": "number" },
+        "earnedLeaveBonusNote": { "type": "string", "maxLength": 300 },
+        "leftAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "archivedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "archivedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "archivedByEmail": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "archivedByRole": { "type": "string", "enum": ["super_admin", "sales_admin", "content_admin", "hr_admin", "employee_staff"] },
+        "exitReason": { "type": "string", "maxLength": 1000 },
+        "exitStatus": { "type": "string", "maxLength": 40 },
+        "approvedLastWorkingDay": { "type": "string", "maxLength": 20 },
+        "summary": { "type": "object" },
+        "attendanceRecords": { "type": "array" },
+        "leaveRecords": { "type": "array" },
+        "leaveGrantRecords": { "type": "array" },
+        "payslipRecords": { "type": "array" },
+        "resignationRecords": { "type": "array" },
+        "documentMetadata": { "type": "array" },
+        "correctionRecords": { "type": "array" },
+        "profileUpdateRecords": { "type": "array" },
+        "dailyReportRecords": { "type": "array" },
+        "truncated": { "type": "boolean" }
+      },
+      "required": [
+        "id", "employeeUid", "employeeId", "fullName", "email", "phone",
+        "department", "designation", "joiningDate", "joinedAt", "createdAt", "createdByUid",
+        "leftAt", "archivedAt", "archivedByUid", "archivedByEmail", "archivedByRole", "summary",
+        "attendanceRecords", "leaveRecords", "leaveGrantRecords", "payslipRecords",
+        "resignationRecords", "documentMetadata", "correctionRecords", "profileUpdateRecords", "dailyReportRecords"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles, login history, active status, and portal preferences."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin role directory (super_admin, sales_admin, content_admin, hr_admin) managed by super_admin."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Enquiries, demo requests, and case consultation leads."
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerApplication" },
+      "description": "Partner, distributor, and collaboration applications."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceCatalogItem" },
+      "description": "Service verticals published to the public portal."
+    },
+    "/portfolio/{caseId}": {
+      "schema": { "$ref": "#/entities/PortfolioCaseStudy" },
+      "description": "Portfolio case studies published to the public portal."
+    },
+    "/cmsMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/CmsMedia" },
+      "description": "Raster media assets for CMS banners and branding logos managed by Content Admins."
+    },
+    "/visitors_daily/{dateKey}": {
+      "schema": { "$ref": "#/entities/VisitorDailyStat" },
+      "description": "Anonymous day-wise website visitor counts (YYYY-MM-DD -> count)."
+    },
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/VisitorTotalStat" },
+      "description": "All-time website visitor total stored at stats/total."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSetting" },
+      "description": "Site settings, email templates, bootstrap lock, and restore points."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only admin audit log."
+    },
+    "/employees/{employeeUid}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee profiles and active status managed by HR/Super Admin."
+    },
+    "/employeeIdIndex/{empIdKey}": {
+      "schema": { "$ref": "#/entities/EmployeeIdIndex" },
+      "description": "Unique employeeId reservation documents created atomically with employee profiles or pending invites."
+    },
+    "/employeeInvites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/EmployeeInvite" },
+      "description": "Project-scoped pending employee activation records keyed by lowercase email."
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily punch-in and punch-out attendance records keyed by {uid}_{YYYY-MM-DD}."
+    },
+    "/leaveApplications/{leaveId}": {
+      "schema": { "$ref": "#/entities/LeaveApplication" },
+      "description": "Employee leave requests reviewed by HR/Super Admin."
+    },
+    "/leaveQuotaGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/LeaveQuotaGrant" },
+      "description": "Audit log of HR-granted Earned Leave credits for performance or special terms."
+    },
+    "/payslips/{payslipId}": {
+      "schema": { "$ref": "#/entities/Payslip" },
+      "description": "Monthly employee salary slips keyed by {employeeUid}_{YYYY-MM}."
+    },
+    "/attendanceCorrections/{reqId}": {
+      "schema": { "$ref": "#/entities/AttendanceCorrection" },
+      "description": "Employee missed-punch / attendance correction requests reviewed by HR."
+    },
+    "/companyHolidays/{holidayId}": {
+      "schema": { "$ref": "#/entities/CompanyHoliday" },
+      "description": "Annual company holiday list readable by active employees and managed by HR."
+    },
+    "/companyNotices/{noticeId}": {
+      "schema": { "$ref": "#/entities/CompanyNotice" },
+      "description": "Company-wide notices and policy announcements posted by HR."
+    },
+    "/employeeNoticeReads/{readId}": {
+      "schema": { "$ref": "#/entities/EmployeeNoticeRead" },
+      "description": "Per-employee read acknowledgments for notices keyed by {employeeUid}_{noticeId}."
+    },
+    "/employeeDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/EmployeeDocument" },
+      "description": "Private employee HR letters and documents (Offer Letter, ID Card, Experience Letter)."
+    },
+    "/employeeDocumentFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/EmployeeDocumentFile" },
+      "description": "Private PDF/Image files linked to EmployeeDocument records, readable only by HR and the assigned employee."
+    },
+    "/employeeDocumentFiles/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/EmployeeDocumentFileChunk" },
+      "description": "Base64 chunks for multi-part EmployeeDocumentFile documents."
+    },
+    "/resignationRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/ResignationRequest" },
+      "description": "Private employee resignation requests, enforced exit state machine, 5-item clearance checklist, letters, and status history."
+    },
+    "/resignationRequests/{reqId}/hrPrivate/{docId}": {
+      "schema": { "$ref": "#/entities/ResignationInternalNotes" },
+      "description": "HR-only confidential internal notes isolated from employees."
+    },
+    "/resignationActiveLocks/{employeeUid}": {
+      "schema": { "$ref": "#/entities/ResignationActiveLock" },
+      "description": "Atomic lock enforcing at most one active resignation per employee."
+    },
+    "/hrNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/HrNotification" },
+      "description": "In-app notifications for HR/Super Admin and employees on resignation updates."
+    },
+    "/profileUpdateRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/ProfileUpdateRequest" },
+      "description": "Private employee requests to update personal, emergency contact, or bank details."
+    },
+    "/noticeAttachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/NoticeAttachment" },
+      "description": "Image or PDF attachment records linked to CompanyNotice documents."
+    },
+    "/noticeAttachments/{attachmentId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/NoticeAttachmentChunk" },
+      "description": "Base64 chunks for multi-part NoticeAttachment files."
+    },
+    "/dailyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DailyWorkReport" },
+      "description": "Employee daily work reports submitted from Quick Actions, readable by owning employee and HR/Super Admin."
+    },
+    "/dataPrivacyRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/DataPrivacyRequest" },
+      "description": "India DPDP Act 2023 & Rules 2025 Data Principal requests (erasure, consent withdrawal, correction, data access, grievance)."
+    },
+    "/employeeArchives/{archiveId}": {
+      "schema": { "$ref": "#/entities/EmployeeArchive" },
+      "description": "Immutable database archive preserving join/exit details and HR history when an inactive employee is removed from the HR/Admin portal."
+    }
+  }
+}

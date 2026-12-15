@@ -1,0 +1,1899 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(val) {
+      return val is string &&
+        val.size() >= 3 &&
+        val.size() <= 200 &&
+        val == val.lower() &&
+        val.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function isActiveAdminDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function adminRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isVerifiedFounderSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'subhasishdash922@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return (isActiveAdminDoc() && adminRole() == 'super_admin') || isVerifiedFounderSuperAdmin();
+    }
+
+    function isSalesAdmin() {
+      return isSuperAdmin() || (isActiveAdminDoc() && adminRole() == 'sales_admin');
+    }
+
+    function isContentAdmin() {
+      return isSuperAdmin() || (isActiveAdminDoc() && adminRole() == 'content_admin');
+    }
+
+    function isAnyAdmin() {
+      return isSuperAdmin() || (isActiveAdminDoc() && adminRole() in ['sales_admin', 'content_admin']);
+    }
+
+    function isHrAdmin() {
+      return isSuperAdmin() || (isActiveAdminDoc() && adminRole() == 'hr_admin');
+    }
+
+    function isActiveEmployee(empUid) {
+      return isOwner(empUid) &&
+        exists(/databases/$(database)/documents/employees/$(empUid)) &&
+        get(/databases/$(database)/documents/employees/$(empUid)).data.active == true;
+    }
+
+    function isActiveEmployeeStaff() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/employees/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+    }
+
+    function isCrmStaff() {
+      return isSalesAdmin() || isActiveEmployeeStaff();
+    }
+
+    function isContentStaff() {
+      return isContentAdmin() || isActiveEmployeeStaff();
+    }
+
+    function isWorkspaceStaff() {
+      return isAnyAdmin() || isActiveEmployeeStaff();
+    }
+
+    function pad2(n) {
+      return n < 10 ? ('0' + string(n)) : string(n);
+    }
+
+    function formatYmd(t) {
+      return string(t.year()) + '-' + pad2(t.month()) + '-' + pad2(t.day());
+    }
+
+    function istDateString(ts) {
+      return formatYmd(ts + duration.value(330, 'm'));
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalStringOrNull(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidTenDigitPhone(phone) {
+      return phone is string &&
+        phone.size() >= 10 &&
+        phone.size() <= 15 &&
+        phone.matches('^(\\+91\\s?)?[0-9]{5}\\s?[0-9]{5}$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'active', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'phone', 'organization',
+          'designation', 'role', 'active', 'isOnline', 'createdAt', 'updatedAt',
+          'lastLoginAt', 'lastLogoutAt', 'loginHistory', 'logoutHistory', 'deletedAt', 'settings'
+        ]) &&
+        (!('uid' in data) || data.uid == userId) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160 &&
+        data.role == 'user' &&
+        data.active is bool &&
+        (!('isOnline' in data) || data.isOnline is bool) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'photoURL', 500) &&
+        (!('phone' in data) || data.phone == '' || isValidTenDigitPhone(data.phone)) &&
+        isOptionalString(data, 'organization', 200) &&
+        isOptionalString(data, 'designation', 120) &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalString(data, 'lastLoginAt', 40) &&
+        isOptionalString(data, 'lastLogoutAt', 40) &&
+        isOptionalStringOrNull(data, 'deletedAt', 40) &&
+        (!('loginHistory' in data) || (data.loginHistory is list && data.loginHistory.size() <= 30)) &&
+        (!('logoutHistory' in data) || (data.logoutHistory is list && data.logoutHistory.size() <= 30)) &&
+        (!('settings' in data) || data.settings is map);
+    }
+
+    function isValidAdminDoc(data, adminId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'active', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'active', 'isOnline',
+          'createdAt', 'updatedAt', 'lastLoginAt', 'lastLogoutAt',
+          'loginHistory', 'logoutHistory', 'createdBy'
+        ]) &&
+        (!('uid' in data) || data.uid == adminId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160 &&
+        data.role in ['super_admin', 'sales_admin', 'content_admin', 'hr_admin'] &&
+        data.active is bool &&
+        (!('isOnline' in data) || data.isOnline is bool) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalString(data, 'lastLoginAt', 40) &&
+        isOptionalString(data, 'lastLogoutAt', 40) &&
+        (!('loginHistory' in data) || (data.loginHistory is list && data.loginHistory.size() <= 30)) &&
+        (!('logoutHistory' in data) || (data.logoutHistory is list && data.logoutHistory.size() <= 30)) &&
+        isOptionalString(data, 'createdBy', 128);
+    }
+
+    function isValidLead(data, leadId) {
+      return data.keys().hasAll([
+          'id', 'name', 'phone', 'email', 'organization',
+          'serviceId', 'serviceName', 'status', 'type', 'userId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'createdAt', 'updatedAt', 'name', 'phone', 'email', 'organization',
+          'serviceId', 'serviceName', 'message', 'status', 'priority', 'type',
+          'preferredDate', 'preferredTime', 'institutionType',
+          'caseStudyId', 'caseStudyTitle', 'projectScale',
+          'userId', 'userEmail', 'adminNotes', 'assignedToUid', 'assignedToEmail',
+          'followUpDate', 'deletedAt'
+        ]) &&
+        data.id == leadId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        isValidTenDigitPhone(data.phone) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 200 &&
+        data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 80 &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 160 &&
+        data.status in ['new', 'contacted', 'demo_scheduled', 'in_discussion', 'closed'] &&
+        (!('priority' in data) || data.priority in ['high', 'medium', 'low']) &&
+        data.type in ['general_enquiry', 'demo_request'] &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'message', 3000) &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalString(data, 'preferredDate', 40) &&
+        isOptionalString(data, 'preferredTime', 60) &&
+        isOptionalString(data, 'institutionType', 120) &&
+        isOptionalString(data, 'caseStudyId', 120) &&
+        isOptionalString(data, 'caseStudyTitle', 200) &&
+        isOptionalString(data, 'projectScale', 120) &&
+        isOptionalString(data, 'userEmail', 200) &&
+        isOptionalString(data, 'adminNotes', 2000) &&
+        isOptionalString(data, 'assignedToUid', 128) &&
+        isOptionalString(data, 'assignedToEmail', 200) &&
+        isOptionalString(data, 'followUpDate', 40) &&
+        isOptionalStringOrNull(data, 'deletedAt', 40);
+    }
+
+    function isValidPartner(data, partnerId) {
+      return data.keys().hasAll([
+          'id', 'fullName', 'organization', 'email', 'phone',
+          'category', 'timeline', 'status', 'userId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'createdAt', 'updatedAt', 'fullName', 'designation', 'organization',
+          'email', 'phone', 'category', 'city', 'website', 'timeline',
+          'collaborationProposal', 'status', 'userId', 'userEmail',
+          'adminNotes', 'assignedToUid', 'followUpDate', 'deletedAt'
+        ]) &&
+        data.id == partnerId &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 200 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isValidTenDigitPhone(data.phone) &&
+        data.category in [
+          'academic_college', 'enterprise_solution', 'ai_nlp_researcher',
+          'engineering_talent', 'investor_ecosystem', 'channel_distributor'
+        ] &&
+        data.timeline in ['immediate', '1_month', 'exploring'] &&
+        data.status in ['new', 'reviewed', 'shortlisted', 'partnered', 'archived'] &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'designation', 120) &&
+        isOptionalString(data, 'city', 120) &&
+        isOptionalString(data, 'website', 300) &&
+        isOptionalString(data, 'collaborationProposal', 3000) &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalString(data, 'userEmail', 200) &&
+        isOptionalString(data, 'adminNotes', 2000) &&
+        isOptionalString(data, 'assignedToUid', 128) &&
+        isOptionalString(data, 'followUpDate', 40) &&
+        isOptionalStringOrNull(data, 'deletedAt', 40);
+    }
+
+    function isValidService(data, serviceId) {
+      return data.keys().hasAll([
+          'id', 'title', 'tagline', 'category', 'overview',
+          'iconName', 'order', 'published', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'tagline', 'category', 'audience', 'overview',
+          'benefits', 'keyFeatures', 'process', 'recommendedFor',
+          'iconName', 'order', 'published', 'createdAt', 'updatedAt', 'deletedAt'
+        ]) &&
+        data.id == serviceId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 300 &&
+        data.category in [
+          'Educational Technology', 'Core Engineering',
+          'Growth & Marketing', 'Artificial Intelligence'
+        ] &&
+        data.overview is string && data.overview.size() >= 2 && data.overview.size() <= 2500 &&
+        data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 60 &&
+        data.order is number &&
+        data.published is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'audience', 500) &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalStringOrNull(data, 'deletedAt', 40) &&
+        (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 20)) &&
+        (!('keyFeatures' in data) || (data.keyFeatures is list && data.keyFeatures.size() <= 20)) &&
+        (!('process' in data) || (data.process is list && data.process.size() <= 20)) &&
+        (!('recommendedFor' in data) || (data.recommendedFor is list && data.recommendedFor.size() <= 20));
+    }
+
+    function isValidPortfolio(data, caseId) {
+      return data.keys().hasAll([
+          'id', 'serviceId', 'title', 'client', 'category',
+          'summary', 'image', 'order', 'published', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'serviceId', 'title', 'client', 'location', 'category',
+          'summary', 'metrics', 'technologies', 'image',
+          'order', 'published', 'createdAt', 'updatedAt', 'deletedAt'
+        ]) &&
+        data.id == caseId &&
+        data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 80 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.client is string && data.client.size() >= 2 && data.client.size() <= 200 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 2500 &&
+        data.image is string && data.image.size() >= 1 && data.image.size() <= 2000 &&
+        data.order is number &&
+        data.published is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'location', 120) &&
+        isOptionalString(data, 'updatedAt', 40) &&
+        isOptionalStringOrNull(data, 'deletedAt', 40) &&
+        (!('metrics' in data) || (data.metrics is list && data.metrics.size() <= 10)) &&
+        (!('technologies' in data) || (data.technologies is list && data.technologies.size() <= 25));
+    }
+
+    function isValidVisitorDailyCreate(data, dateKey) {
+      return isValidDateString(dateKey) &&
+        data.keys().hasAll(['date', 'count']) &&
+        data.keys().hasOnly(['date', 'count']) &&
+        data.date == dateKey &&
+        data.count is int &&
+        data.count == 1;
+    }
+
+    function isValidVisitorDailyUpdate(data, prev, dateKey) {
+      return isValidDateString(dateKey) &&
+        data.keys().hasAll(['date', 'count']) &&
+        data.keys().hasOnly(['date', 'count']) &&
+        data.date == dateKey &&
+        prev.date == dateKey &&
+        prev.count is int &&
+        data.count is int &&
+        data.count == prev.count + 1 &&
+        data.diff(prev).affectedKeys().hasOnly(['count']);
+    }
+
+    function isValidVisitorTotalCreate(data) {
+      return data.keys().hasAll(['count']) &&
+        data.keys().hasOnly(['count']) &&
+        data.count is int &&
+        data.count == 1;
+    }
+
+    function isValidVisitorTotalUpdate(data, prev) {
+      return data.keys().hasAll(['count']) &&
+        data.keys().hasOnly(['count']) &&
+        prev.count is int &&
+        data.count is int &&
+        data.count == prev.count + 1 &&
+        data.diff(prev).affectedKeys().hasOnly(['count']);
+    }
+
+    function isValidAnnouncementBanner(banner) {
+      return banner is map &&
+        banner.keys().hasAll(['enabled', 'message', 'variant']) &&
+        banner.keys().hasOnly(['enabled', 'message', 'variant', 'ctaLabel', 'ctaSection']) &&
+        banner.enabled is bool &&
+        banner.message is string && banner.message.size() <= 240 &&
+        banner.variant in ['info', 'promo', 'alert'] &&
+        isOptionalString(banner, 'ctaLabel', 40) &&
+        isOptionalString(banner, 'ctaSection', 40);
+    }
+
+    function isValidSeoConfig(seo) {
+      return seo is map &&
+        seo.keys().hasOnly([
+          'title', 'description', 'keywords',
+          'ogTitle', 'ogDescription', 'ogImage', 'ogSiteName', 'ogType', 'ogUrl',
+          'twitterCard', 'twitterTitle', 'twitterDescription', 'twitterImage',
+          'canonicalUrl'
+        ]) &&
+        isOptionalString(seo, 'title', 160) &&
+        isOptionalString(seo, 'description', 320) &&
+        isOptionalString(seo, 'keywords', 400) &&
+        isOptionalString(seo, 'ogTitle', 160) &&
+        isOptionalString(seo, 'ogDescription', 320) &&
+        isOptionalString(seo, 'ogImage', 1000) &&
+        isOptionalString(seo, 'ogSiteName', 120) &&
+        (!('ogType' in seo) || seo.ogType in ['website', 'article', 'organization']) &&
+        isOptionalString(seo, 'ogUrl', 500) &&
+        (!('twitterCard' in seo) || seo.twitterCard in ['summary_large_image', 'summary']) &&
+        isOptionalString(seo, 'twitterTitle', 160) &&
+        isOptionalString(seo, 'twitterDescription', 320) &&
+        isOptionalString(seo, 'twitterImage', 1000) &&
+        isOptionalString(seo, 'canonicalUrl', 500);
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['id', 'siteName', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'siteName', 'tagline', 'logoUrl', 'primaryPhone', 'secondaryPhone',
+          'whatsappNumber', 'email', 'address', 'officeHours', 'footerText',
+          'socialLinks', 'seo', 'announcementBanner', 'bookingsPaused',
+          'bookingsPausedMessage', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.id == 'site' &&
+        data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 160 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptionalString(data, 'tagline', 200) &&
+        isOptionalString(data, 'logoUrl', 1000) &&
+        isOptionalString(data, 'primaryPhone', 40) &&
+        isOptionalString(data, 'secondaryPhone', 40) &&
+        isOptionalString(data, 'whatsappNumber', 40) &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'address', 500) &&
+        isOptionalString(data, 'officeHours', 160) &&
+        isOptionalString(data, 'footerText', 600) &&
+        isOptionalString(data, 'bookingsPausedMessage', 300) &&
+        isOptionalString(data, 'updatedBy', 200) &&
+        (!('bookingsPaused' in data) || data.bookingsPaused is bool) &&
+        (!('announcementBanner' in data) || isValidAnnouncementBanner(data.announcementBanner)) &&
+        (!('socialLinks' in data) || data.socialLinks is map) &&
+        (!('seo' in data) || isValidSeoConfig(data.seo));
+    }
+
+    function isValidEmailTemplateItem(item, expectedId) {
+      return item is map &&
+        item.keys().hasAll(['id', 'label', 'statusTrigger', 'subject', 'body']) &&
+        item.keys().hasOnly(['id', 'label', 'statusTrigger', 'subject', 'body']) &&
+        item.id == expectedId &&
+        item.label is string && item.label.size() >= 1 && item.label.size() <= 80 &&
+        item.statusTrigger is string && item.statusTrigger.size() >= 1 && item.statusTrigger.size() <= 60 &&
+        item.subject is string && item.subject.size() >= 1 && item.subject.size() <= 200 &&
+        item.body is string && item.body.size() >= 1 && item.body.size() <= 4000;
+    }
+
+    function isValidEmailTemplates(data) {
+      return data.keys().hasAll(['id', 'templates', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'templates', 'updatedAt', 'updatedBy']) &&
+        data.id == 'email_templates' &&
+        data.templates is map &&
+        data.templates.keys().hasAll(['new', 'reviewed', 'demo_scheduled']) &&
+        data.templates.keys().hasOnly(['new', 'reviewed', 'demo_scheduled']) &&
+        isValidEmailTemplateItem(data.templates.new, 'new') &&
+        isValidEmailTemplateItem(data.templates.reviewed, 'reviewed') &&
+        isValidEmailTemplateItem(data.templates.demo_scheduled, 'demo_scheduled') &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptionalString(data, 'updatedBy', 200);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetCollection', 'createdAt']) &&
+        data.keys().hasOnly([
+          'actorUid', 'actorEmail', 'actorRole', 'action',
+          'targetCollection', 'targetId', 'targetLabel', 'details', 'createdAt'
+        ]) &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 200 &&
+        data.actorRole in ['super_admin', 'sales_admin', 'content_admin', 'hr_admin', 'employee_staff'] &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+        data.targetCollection is string && data.targetCollection.size() >= 1 && data.targetCollection.size() <= 80 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'targetId', 128) &&
+        isOptionalString(data, 'targetLabel', 250) &&
+        isOptionalString(data, 'details', 1000);
+    }
+
+    function isValidEmployeeDoc(data, empUid) {
+      return data.keys().hasAll([
+          'employeeId', 'fullName', 'email', 'phone',
+          'department', 'designation', 'joiningDate', 'active',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'employeeId', 'fullName', 'email', 'phone',
+          'department', 'designation', 'joiningDate', 'active',
+          'photoURL', 'address', 'emergencyContactName', 'emergencyContactPhone',
+          'bankAccountHolder', 'bankName', 'bankAccountNumber', 'bankIfsc',
+          'earnedLeaveBonus', 'earnedLeaveBonusNote', 'earnedLeaveUpdatedAt', 'earnedLeaveUpdatedByUid',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        (!('uid' in data) || data.uid == empUid) &&
+        data.employeeId is string &&
+        data.employeeId.size() >= 2 &&
+        data.employeeId.size() <= 40 &&
+        data.employeeId.matches('^[A-Za-z0-9_\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.email == data.email.lower() &&
+        isValidTenDigitPhone(data.phone) &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 120 &&
+        isValidDateString(data.joiningDate) &&
+        data.active is bool &&
+        isOptionalString(data, 'photoURL', 500) &&
+        isOptionalString(data, 'address', 400) &&
+        isOptionalString(data, 'emergencyContactName', 120) &&
+        isOptionalString(data, 'emergencyContactPhone', 20) &&
+        isOptionalString(data, 'bankAccountHolder', 160) &&
+        isOptionalString(data, 'bankName', 120) &&
+        isOptionalString(data, 'bankAccountNumber', 24) &&
+        isOptionalString(data, 'bankIfsc', 20) &&
+        (!('earnedLeaveBonus' in data) || (data.earnedLeaveBonus is number && data.earnedLeaveBonus >= 0 && data.earnedLeaveBonus <= 365)) &&
+        isOptionalString(data, 'earnedLeaveBonusNote', 300) &&
+        isOptionalString(data, 'earnedLeaveUpdatedAt', 40) &&
+        isOptionalString(data, 'earnedLeaveUpdatedByUid', 128) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isValidEmployeeIdIndex(data, empIdKey) {
+      return data.keys().hasAll(['employeeId', 'employeeUid', 'createdAt']) &&
+        data.keys().hasOnly(['employeeId', 'employeeUid', 'pendingEmail', 'createdAt']) &&
+        data.employeeId is string &&
+        data.employeeId.size() >= 2 &&
+        data.employeeId.size() <= 40 &&
+        data.employeeId.upper() == empIdKey &&
+        data.employeeUid is string &&
+        data.createdAt is string && data.createdAt.size() <= 40 && (
+          (isValidId(data.employeeUid) && (!('pendingEmail' in data) || data.pendingEmail == '')) ||
+          (data.employeeUid == '' && 'pendingEmail' in data && isValidEmailDocId(data.pendingEmail))
+        );
+    }
+
+    function isValidEmployeeInvite(data, inviteEmail) {
+      return data.keys().hasAll([
+          'employeeId', 'fullName', 'email', 'phone',
+          'department', 'designation', 'joiningDate', 'active',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'employeeId', 'fullName', 'email', 'phone',
+          'department', 'designation', 'joiningDate', 'active',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        isValidEmailDocId(inviteEmail) &&
+        data.email == inviteEmail &&
+        data.employeeId is string &&
+        data.employeeId.size() >= 2 &&
+        data.employeeId.size() <= 40 &&
+        data.employeeId.matches('^[A-Za-z0-9_\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        isValidTenDigitPhone(data.phone) &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 120 &&
+        isValidDateString(data.joiningDate) &&
+        data.active is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function callerLowerEmail() {
+      return (isSignedIn() && request.auth.token.email is string)
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function matchesEmployeeInvite(data, employeeUid, invite) {
+      return invite != null &&
+        invite.active == true &&
+        isValidEmployeeDoc(data, employeeUid) &&
+        data.employeeId == invite.employeeId &&
+        data.fullName == invite.fullName &&
+        data.email == invite.email &&
+        data.phone == invite.phone &&
+        data.department == invite.department &&
+        data.designation == invite.designation &&
+        data.joiningDate == invite.joiningDate &&
+        data.active == true &&
+        data.createdByUid == invite.createdByUid &&
+        !existsAfter(/databases/$(database)/documents/employeeInvites/$(invite.email)) &&
+        getAfter(/databases/$(database)/documents/employeeIdIndex/$(data.employeeId.upper())).data.employeeUid == employeeUid;
+    }
+
+    function isValidEmployeeSelfClaim(employeeUid) {
+      return isOwner(employeeUid) &&
+        isValidEmailDocId(callerLowerEmail()) &&
+        exists(/databases/$(database)/documents/employeeInvites/$(callerLowerEmail())) &&
+        matchesEmployeeInvite(
+          incoming(),
+          employeeUid,
+          get(/databases/$(database)/documents/employeeInvites/$(callerLowerEmail())).data
+        );
+    }
+
+    function isValidAttendanceByEmployeeCreate(data, recordId) {
+      return data.keys().hasAll(['employeeUid', 'employeeId', 'workDate', 'punchInAt', 'punchOutAt', 'createdAt']) &&
+        data.keys().hasOnly(['employeeUid', 'employeeId', 'workDate', 'punchInAt', 'punchOutAt', 'createdAt']) &&
+        data.employeeUid == request.auth.uid &&
+        data.employeeId is string &&
+        data.employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId &&
+        isValidDateString(data.workDate) &&
+        data.workDate == istDateString(request.time) &&
+        recordId == data.employeeUid + '_' + data.workDate &&
+        data.punchInAt == request.time &&
+        data.punchOutAt == null &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidAttendanceByHr(data, recordId) {
+      return data.keys().hasAll([
+          'employeeUid', 'employeeId', 'workDate', 'punchInAt', 'punchOutAt',
+          'createdAt', 'editedByUid', 'editedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'employeeUid', 'employeeId', 'workDate', 'punchInAt', 'punchOutAt',
+          'createdAt', 'editedByUid', 'editedAt', 'editNote'
+        ]) &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        isValidDateString(data.workDate) &&
+        recordId == data.employeeUid + '_' + data.workDate &&
+        data.punchInAt is timestamp &&
+        (data.punchOutAt == null || (data.punchOutAt is timestamp && data.punchOutAt >= data.punchInAt)) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.editedByUid == request.auth.uid &&
+        data.editedAt is string && data.editedAt.size() <= 40 &&
+        isOptionalString(data, 'editNote', 300);
+    }
+
+    function isValidLeaveApplication(data, leaveId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'leaveType',
+          'startDate', 'endDate', 'days', 'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'leaveType',
+          'startDate', 'endDate', 'days', 'reason', 'status', 'createdAt', 'updatedAt',
+          'reviewedByUid', 'reviewedAt', 'reviewNote'
+        ]) &&
+        data.id == leaveId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.leaveType in ['Casual', 'Sick', 'Other'] &&
+        isValidDateString(data.startDate) &&
+        isValidDateString(data.endDate) &&
+        data.endDate >= data.startDate &&
+        data.days is number && data.days >= 1 && data.days <= 365 &&
+        data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 500 &&
+        data.status in ['pending', 'approved', 'rejected', 'cancelled'] &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptionalString(data, 'reviewedByUid', 128) &&
+        isOptionalString(data, 'reviewedAt', 40) &&
+        isOptionalString(data, 'reviewNote', 500);
+    }
+
+    function isValidLeaveQuotaGrant(data, grantId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'daysDelta',
+          'resultingEarnedLeave', 'category', 'reason', 'year', 'grantedAt', 'grantedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'daysDelta',
+          'resultingEarnedLeave', 'category', 'reason', 'year', 'grantedAt', 'grantedByUid',
+          'grantedByName'
+        ]) &&
+        data.id == grantId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.daysDelta is number && data.daysDelta != 0 && data.daysDelta >= -365 && data.daysDelta <= 365 &&
+        data.resultingEarnedLeave is number && data.resultingEarnedLeave >= 0 && data.resultingEarnedLeave <= 365 &&
+        data.category in ['Performance', 'Special Term', 'Adjustment'] &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300 &&
+        data.year is number && data.year >= 2020 && data.year <= 2100 &&
+        data.grantedAt is string && data.grantedAt.size() <= 40 &&
+        data.grantedByUid is string && data.grantedByUid.size() >= 1 && data.grantedByUid.size() <= 128 &&
+        isOptionalString(data, 'grantedByName', 160);
+    }
+
+    function isValidMonthKey(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidTime24(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidPayslip(data, payslipId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'monthKey', 'basicPay', 'hra', 'allowances', 'bonus',
+          'pfDeduction', 'taxDeduction', 'otherDeductions',
+          'grossPay', 'totalDeductions', 'netPay',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'monthKey', 'basicPay', 'hra', 'allowances', 'bonus',
+          'pfDeduction', 'taxDeduction', 'otherDeductions',
+          'grossPay', 'totalDeductions', 'netPay',
+          'paymentDate', 'paymentMode', 'notes', 'pdfUrl',
+          'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.id == payslipId &&
+        isValidId(data.employeeUid) &&
+        isValidMonthKey(data.monthKey) &&
+        payslipId == data.employeeUid + '_' + data.monthKey &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 120 &&
+        data.basicPay is number && data.basicPay >= 0 && data.basicPay <= 100000000 &&
+        data.hra is number && data.hra >= 0 && data.hra <= 100000000 &&
+        data.allowances is number && data.allowances >= 0 && data.allowances <= 100000000 &&
+        data.bonus is number && data.bonus >= 0 && data.bonus <= 100000000 &&
+        data.pfDeduction is number && data.pfDeduction >= 0 && data.pfDeduction <= 100000000 &&
+        data.taxDeduction is number && data.taxDeduction >= 0 && data.taxDeduction <= 100000000 &&
+        data.otherDeductions is number && data.otherDeductions >= 0 && data.otherDeductions <= 100000000 &&
+        data.grossPay is number && data.grossPay >= 0 && data.grossPay <= 400000000 &&
+        data.totalDeductions is number && data.totalDeductions >= 0 && data.totalDeductions <= 400000000 &&
+        data.netPay is number && data.netPay >= 0 && data.netPay <= 400000000 &&
+        isOptionalString(data, 'paymentDate', 10) &&
+        isOptionalString(data, 'paymentMode', 80) &&
+        isOptionalString(data, 'notes', 400) &&
+        isOptionalString(data, 'pdfUrl', 1000) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isValidAttendanceCorrection(data, reqId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'workDate',
+          'requestedPunchIn', 'requestedPunchOut', 'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'workDate',
+          'requestedPunchIn', 'requestedPunchOut', 'reason', 'status', 'createdAt', 'updatedAt',
+          'reviewedByUid', 'reviewedAt', 'reviewNote'
+        ]) &&
+        data.id == reqId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        isValidDateString(data.workDate) &&
+        isValidTime24(data.requestedPunchIn) &&
+        (data.requestedPunchOut == '' || isValidTime24(data.requestedPunchOut)) &&
+        data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 400 &&
+        data.status in ['pending', 'approved', 'rejected', 'cancelled'] &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptionalString(data, 'reviewedByUid', 128) &&
+        isOptionalString(data, 'reviewedAt', 40) &&
+        isOptionalString(data, 'reviewNote', 400);
+    }
+
+    function isValidCompanyHoliday(data, holidayId) {
+      return data.keys().hasAll([
+          'id', 'date', 'name', 'type', 'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'date', 'name', 'type', 'description', 'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.id == holidayId &&
+        isValidDateString(data.date) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.type in ['National', 'State', 'Company', 'Optional'] &&
+        isOptionalString(data, 'description', 300) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isValidCompanyNotice(data, noticeId) {
+      return data.keys().hasAll([
+          'id', 'title', 'body', 'category', 'priority', 'pinned',
+          'publishedAt', 'createdAt', 'updatedAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'body', 'category', 'priority', 'pinned',
+          'publishedAt', 'createdAt', 'updatedAt', 'createdByUid', 'createdByName',
+          'attachmentId', 'attachmentUrl', 'attachmentName',
+          'attachmentMimeType', 'attachmentKind', 'attachmentSize'
+        ]) &&
+        data.id == noticeId &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.body is string && data.body.size() <= 3000 &&
+        (data.body.size() >= 5 || ('attachmentId' in data) || ('attachmentUrl' in data)) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.priority in ['normal', 'important', 'urgent'] &&
+        data.pinned is bool &&
+        data.publishedAt is string && data.publishedAt.size() <= 40 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        isOptionalString(data, 'createdByName', 160) &&
+        isOptionalString(data, 'attachmentId', 128) &&
+        isOptionalString(data, 'attachmentUrl', 1500) &&
+        isOptionalString(data, 'attachmentName', 240) &&
+        (!('attachmentMimeType' in data) || data.attachmentMimeType in [
+          'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'
+        ]) &&
+        (!('attachmentKind' in data) || data.attachmentKind in ['image', 'pdf']) &&
+        (!('attachmentSize' in data) || (data.attachmentSize is number && data.attachmentSize >= 0 && data.attachmentSize <= 5242880));
+    }
+
+    function isValidNoticeAttachment(data, attachmentId) {
+      return data.keys().hasAll([
+          'id', 'fileName', 'mimeType', 'kind', 'sizeBytes', 'chunkCount', 'createdAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'fileName', 'mimeType', 'kind', 'sizeBytes', 'chunkCount',
+          'inlineData', 'createdAt', 'createdByUid'
+        ]) &&
+        data.id == attachmentId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.mimeType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'] &&
+        data.kind in ['image', 'pdf'] &&
+        data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 5242880 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 16 &&
+        isOptionalString(data, 'inlineData', 550000) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isValidNoticeAttachmentChunk(data, chunkId) {
+      return data.keys().hasAll(['index', 'data']) &&
+        data.keys().hasOnly(['index', 'data']) &&
+        data.index is int && data.index >= 0 && data.index < 16 &&
+        chunkId == 'c_' + string(data.index) &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 550000;
+    }
+
+    function isValidDailyReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'reportDate', 'summary', 'hoursWorked', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'reportDate', 'summary', 'blockers', 'nextPlan', 'hoursWorked', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reportId &&
+        isValidId(data.employeeUid) &&
+        isValidDateString(data.reportDate) &&
+        reportId == data.employeeUid + '_' + data.reportDate &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1500 &&
+        isOptionalString(data, 'blockers', 600) &&
+        isOptionalString(data, 'nextPlan', 600) &&
+        data.hoursWorked is number && data.hoursWorked >= 0 && data.hoursWorked <= 24 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidEmployeeNoticeRead(data, readId) {
+      return data.keys().hasAll(['id', 'employeeUid', 'noticeId', 'readAt']) &&
+        data.keys().hasOnly(['id', 'employeeUid', 'noticeId', 'readAt']) &&
+        data.id == readId &&
+        isValidId(data.employeeUid) &&
+        isValidId(data.noticeId) &&
+        readId == data.employeeUid + '_' + data.noticeId &&
+        data.readAt is string && data.readAt.size() <= 40;
+    }
+
+    function isValidEmployeeDocument(data, docId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'category',
+          'title', 'uploadedAt', 'createdAt', 'updatedAt', 'uploadedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'category',
+          'title', 'fileUrl', 'fileId', 'fileName', 'fileMimeType', 'fileKind', 'fileSize',
+          'notes', 'uploadedAt', 'createdAt', 'updatedAt', 'uploadedByUid'
+        ]) &&
+        data.id == docId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.category in [
+          'Offer Letter', 'Appointment Letter', 'ID Card',
+          'Experience Letter', 'Salary Certificate', 'Policy', 'Other'
+        ] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        (
+          (('fileUrl' in data) && data.fileUrl is string && data.fileUrl.size() >= 5 && data.fileUrl.size() <= 1500) ||
+          (('fileId' in data) && data.fileId is string && data.fileId.size() >= 5 && data.fileId.size() <= 128)
+        ) &&
+        isOptionalString(data, 'fileUrl', 1500) &&
+        isOptionalString(data, 'fileId', 128) &&
+        isOptionalString(data, 'fileName', 240) &&
+        (!('fileMimeType' in data) || data.fileMimeType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']) &&
+        (!('fileKind' in data) || data.fileKind in ['image', 'pdf']) &&
+        (!('fileSize' in data) || (data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 5242880)) &&
+        isOptionalString(data, 'notes', 400) &&
+        data.uploadedAt is string && data.uploadedAt.size() <= 40 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128;
+    }
+
+    function isValidEmployeeDocumentFile(data, fileId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'fileName', 'mimeType', 'kind', 'sizeBytes', 'chunkCount', 'createdAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'fileName', 'mimeType', 'kind', 'sizeBytes', 'chunkCount',
+          'inlineData', 'createdAt', 'createdByUid'
+        ]) &&
+        data.id == fileId &&
+        isValidId(data.employeeUid) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.mimeType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'] &&
+        data.kind in ['image', 'pdf'] &&
+        data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 5242880 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 16 &&
+        isOptionalString(data, 'inlineData', 550000) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isValidEmployeeDocumentFileChunk(data, chunkId) {
+      return data.keys().hasAll(['index', 'data']) &&
+        data.keys().hasOnly(['index', 'data']) &&
+        data.index is int && data.index >= 0 && data.index < 16 &&
+        chunkId == 'c_' + string(data.index) &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 550000;
+    }
+
+    function isValidExitChecklist(cl) {
+      return cl is map &&
+        cl.keys().hasAll(['laptopReturned', 'idCardReturned', 'noDuesCleared']) &&
+        cl.keys().hasOnly([
+          'laptopReturned', 'idCardReturned', 'accessRevoked',
+          'handoverDone', 'noDuesCleared', 'experienceLetterIssued'
+        ]) &&
+        cl.laptopReturned is bool &&
+        cl.idCardReturned is bool &&
+        (!('accessRevoked' in cl) || cl.accessRevoked is bool) &&
+        (!('handoverDone' in cl) || cl.handoverDone is bool) &&
+        cl.noDuesCleared is bool &&
+        (!('experienceLetterIssued' in cl) || cl.experienceLetterIssued is bool);
+    }
+
+    function allFiveClearanceFlagsTrue(cl) {
+      return cl is map &&
+        cl.laptopReturned == true &&
+        cl.idCardReturned == true &&
+        ('accessRevoked' in cl) && cl.accessRevoked == true &&
+        ('handoverDone' in cl) && cl.handoverDone == true &&
+        cl.noDuesCleared == true;
+    }
+
+    function isValidResignationRequest(data, reqId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'submittedDate', 'proposedLastWorkingDay', 'noticePeriodDays',
+          'reason', 'status', 'exitChecklist', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'department', 'designation',
+          'reasonCategory', 'submittedDate', 'proposedLastWorkingDay', 'approvedLastWorkingDay',
+          'noticePeriodDays', 'reason', 'status', 'rejectionReason', 'withdrawnBy', 'withdrawnNote',
+          'exitChecklist', 'hrRemarks', 'exitFeedback',
+          'relievingLetterFileId', 'relievingLetterName', 'relievingLetterUrl',
+          'experienceLetterFileId', 'experienceLetterName', 'experienceLetterUrl',
+          'archived', 'archivedByUid', 'archivedByName', 'archivedAt', 'archiveReason',
+          'statusHistory', 'reviewedByUid', 'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reqId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 120 &&
+        (!('reasonCategory' in data) || data.reasonCategory in ['better_opportunity', 'personal', 'higher_studies', 'relocation', 'health', 'other']) &&
+        isValidDateString(data.submittedDate) &&
+        isValidDateString(data.proposedLastWorkingDay) &&
+        (!('approvedLastWorkingDay' in data) || data.approvedLastWorkingDay == '' || isValidDateString(data.approvedLastWorkingDay)) &&
+        data.noticePeriodDays is number && data.noticePeriodDays >= 0 && data.noticePeriodDays <= 180 &&
+        data.reason is string && data.reason.size() >= 10 && data.reason.size() <= 1000 &&
+        data.status in ['submitted', 'under_review', 'accepted', 'notice_period', 'completed', 'rejected', 'withdrawn'] &&
+        isOptionalString(data, 'rejectionReason', 600) &&
+        (!('withdrawnBy' in data) || data.withdrawnBy in ['employee', 'hr']) &&
+        isOptionalString(data, 'withdrawnNote', 600) &&
+        isValidExitChecklist(data.exitChecklist) &&
+        isOptionalString(data, 'hrRemarks', 600) &&
+        isOptionalString(data, 'exitFeedback', 600) &&
+        isOptionalString(data, 'relievingLetterFileId', 128) &&
+        isOptionalString(data, 'relievingLetterName', 240) &&
+        isOptionalString(data, 'relievingLetterUrl', 1500) &&
+        isOptionalString(data, 'experienceLetterFileId', 128) &&
+        isOptionalString(data, 'experienceLetterName', 240) &&
+        isOptionalString(data, 'experienceLetterUrl', 1500) &&
+        (!('archived' in data) || data.archived is bool) &&
+        isOptionalString(data, 'archivedByUid', 128) &&
+        isOptionalString(data, 'archivedByName', 160) &&
+        isOptionalString(data, 'archivedAt', 40) &&
+        isOptionalString(data, 'archiveReason', 400) &&
+        (!('statusHistory' in data) || (
+          data.statusHistory is list &&
+          data.statusHistory.size() <= 40 &&
+          (data.statusHistory.size() == 0 || data.statusHistory[0] is map)
+        )) &&
+        isOptionalString(data, 'reviewedByUid', 128) &&
+        isOptionalString(data, 'reviewedAt', 40) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidResignationInternalNotes(data, reqId) {
+      return data.keys().hasAll(['resignationId', 'internalNotes', 'updatedAt', 'updatedByUid']) &&
+        data.keys().hasOnly(['resignationId', 'internalNotes', 'updatedAt', 'updatedByUid', 'updatedByName']) &&
+        data.resignationId == reqId &&
+        data.internalNotes is string && data.internalNotes.size() <= 2000 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        isOptionalString(data, 'updatedByName', 160);
+    }
+
+    function isValidResignationActiveLock(data, empUid) {
+      return data.keys().hasAll(['employeeUid', 'activeResignationId', 'updatedAt']) &&
+        data.keys().hasOnly(['employeeUid', 'activeResignationId', 'updatedAt']) &&
+        data.employeeUid == empUid &&
+        isValidId(data.activeResignationId) &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidHrNotification(data, notifId) {
+      return data.keys().hasAll([
+          'id', 'recipientType', 'recipientUid', 'title', 'message', 'read', 'createdAt', 'createdByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'recipientType', 'recipientUid', 'title', 'message', 'resignationId', 'read', 'createdAt', 'createdByUid'
+        ]) &&
+        data.id == notifId &&
+        data.recipientType in ['employee', 'hr'] &&
+        isValidId(data.recipientUid) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+        isOptionalString(data, 'resignationId', 128) &&
+        data.read is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    function isAllowedHrResignationTransition(oldStatus, newStatus) {
+      return (oldStatus == newStatus) ||
+        (oldStatus == 'submitted' && newStatus in ['under_review', 'rejected', 'withdrawn']) ||
+        (oldStatus == 'under_review' && newStatus in ['notice_period', 'rejected', 'withdrawn']) ||
+        (oldStatus in ['notice_period', 'accepted'] && newStatus in ['completed', 'withdrawn']) ||
+        (oldStatus == 'accepted' && newStatus == 'notice_period');
+    }
+
+    function isValidProfileUpdateRequest(data, reqId) {
+      return data.keys().hasAll([
+          'id', 'employeeUid', 'employeeId', 'employeeName', 'note', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeUid', 'employeeId', 'employeeName',
+          'phone', 'address', 'emergencyContactName', 'emergencyContactPhone',
+          'bankAccountHolder', 'bankName', 'bankAccountNumber', 'bankIfsc',
+          'note', 'status', 'createdAt', 'updatedAt',
+          'reviewedByUid', 'reviewedAt', 'reviewNote'
+        ]) &&
+        data.id == reqId &&
+        isValidId(data.employeeUid) &&
+        data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 160 &&
+        isOptionalString(data, 'phone', 20) &&
+        isOptionalString(data, 'address', 400) &&
+        isOptionalString(data, 'emergencyContactName', 120) &&
+        isOptionalString(data, 'emergencyContactPhone', 20) &&
+        isOptionalString(data, 'bankAccountHolder', 160) &&
+        isOptionalString(data, 'bankName', 120) &&
+        isOptionalString(data, 'bankAccountNumber', 24) &&
+        isOptionalString(data, 'bankIfsc', 20) &&
+        data.note is string && data.note.size() >= 3 && data.note.size() <= 400 &&
+        data.status in ['pending', 'approved', 'rejected', 'cancelled'] &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptionalString(data, 'reviewedByUid', 128) &&
+        isOptionalString(data, 'reviewedAt', 40) &&
+        isOptionalString(data, 'reviewNote', 400);
+    }
+
+    match /test/{docId} {
+      allow get: if isValidId(docId);
+      allow list, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(adminId) && isValidAdminDoc(incoming(), adminId) && (
+        isSuperAdmin() ||
+        (
+          isOwner(adminId) &&
+          !exists(/databases/$(database)/documents/settings/bootstrap) &&
+          existsAfter(/databases/$(database)/documents/settings/bootstrap) &&
+          incoming().role == 'super_admin' &&
+          incoming().active == true
+        )
+      );
+      allow update: if isValidId(adminId) &&
+        isValidAdminDoc(incoming(), adminId) &&
+        (!('uid' in incoming()) || incoming().uid == adminId) &&
+        incoming().createdAt == existing().createdAt && (
+          isSuperAdmin() ||
+          (
+            isOwner(adminId) &&
+            existing().active == true &&
+            incoming().email == existing().email &&
+            incoming().displayName == existing().displayName &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'uid', 'isOnline', 'lastLoginAt', 'lastLogoutAt',
+              'loginHistory', 'logoutHistory', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(adminId) && isSuperAdmin() && adminId != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isCrmStaff());
+      allow list: if isCrmStaff();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'user' &&
+        incoming().active == true;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        (!('uid' in incoming()) || incoming().uid == userId) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().role == existing().role && (
+          isSuperAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'uid', 'displayName', 'photoURL', 'phone', 'organization',
+              'designation', 'settings', 'isOnline', 'lastLoginAt',
+              'lastLogoutAt', 'loginHistory', 'logoutHistory', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && (
+        isCrmStaff() ||
+        (isSignedIn() && existing().userId is string && existing().userId.size() > 0 && existing().userId == request.auth.uid)
+      );
+      allow list: if isCrmStaff() ||
+        (isSignedIn() && resource.data.userId is string && resource.data.userId.size() > 0 && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(leadId) &&
+        isValidLead(incoming(), leadId) &&
+        (!('deletedAt' in incoming()) || incoming().deletedAt == null) &&
+        (
+          (isCrmStaff() && incoming().userId == request.auth.uid) ||
+          (
+            incoming().status == 'new' &&
+            (
+              (!isSignedIn() && incoming().userId == '') ||
+              (isSignedIn() && incoming().userId == request.auth.uid)
+            )
+          )
+        );
+      allow update: if isValidId(leadId) &&
+        isCrmStaff() &&
+        isValidLead(incoming(), leadId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(leadId) && isSalesAdmin();
+    }
+
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && (
+        isCrmStaff() ||
+        (isSignedIn() && existing().userId is string && existing().userId.size() > 0 && existing().userId == request.auth.uid)
+      );
+      allow list: if isCrmStaff() ||
+        (isSignedIn() && resource.data.userId is string && resource.data.userId.size() > 0 && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(partnerId) &&
+        isValidPartner(incoming(), partnerId) &&
+        incoming().status == 'new' &&
+        (!('deletedAt' in incoming()) || incoming().deletedAt == null) &&
+        (
+          (!isSignedIn() && incoming().userId == '') ||
+          (isSignedIn() && incoming().userId == request.auth.uid)
+        );
+      allow update: if isValidId(partnerId) &&
+        isCrmStaff() &&
+        isValidPartner(incoming(), partnerId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(partnerId) && isSalesAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (
+        (existing().published == true && (!('deletedAt' in existing()) || existing().deletedAt == null)) ||
+        isWorkspaceStaff()
+      );
+      allow list: if (resource.data.published == true && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)) ||
+        isWorkspaceStaff();
+      allow create: if isValidId(serviceId) && isContentStaff() && isValidService(incoming(), serviceId);
+      allow update: if isValidId(serviceId) && isContentStaff() && isValidService(incoming(), serviceId) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(serviceId) && isContentAdmin();
+    }
+
+    match /portfolio/{caseId} {
+      allow get: if isValidId(caseId) && (
+        (existing().published == true && (!('deletedAt' in existing()) || existing().deletedAt == null)) ||
+        isWorkspaceStaff()
+      );
+      allow list: if (resource.data.published == true && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)) ||
+        isWorkspaceStaff();
+      allow create: if isValidId(caseId) && isContentStaff() && isValidPortfolio(incoming(), caseId);
+      allow update: if isValidId(caseId) && isContentStaff() && isValidPortfolio(incoming(), caseId) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(caseId) && isContentAdmin();
+    }
+
+    match /visitors_daily/{dateKey} {
+      allow get: if isValidDateString(dateKey) && isWorkspaceStaff();
+      allow list: if isWorkspaceStaff();
+      allow create: if isValidVisitorDailyCreate(incoming(), dateKey);
+      allow update: if isValidVisitorDailyUpdate(incoming(), existing(), dateKey);
+      allow delete: if false;
+    }
+
+    match /stats/{statId} {
+      allow get: if statId == 'total' && isWorkspaceStaff();
+      allow list: if false;
+      allow create: if statId == 'total' && isValidVisitorTotalCreate(incoming());
+      allow update: if statId == 'total' && isValidVisitorTotalUpdate(incoming(), existing());
+      allow delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (
+        settingId == 'site' ||
+        (settingId == 'bootstrap' && isSignedIn()) ||
+        (settingId == 'email_templates' && isWorkspaceStaff()) ||
+        (settingId == 'backup_snapshot' && isSuperAdmin()) ||
+        (settingId != 'backup_snapshot' && settingId != 'ai_config' && isAnyAdmin())
+      );
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(settingId) && (
+        (settingId == 'site' && isContentAdmin() && isValidSiteSettings(incoming())) ||
+        (settingId == 'email_templates' && isCrmStaff() && isValidEmailTemplates(incoming())) ||
+        (settingId == 'backup_snapshot' && isSuperAdmin()) ||
+        (
+          settingId == 'bootstrap' &&
+          isSignedIn() &&
+          !exists(/databases/$(database)/documents/settings/bootstrap) &&
+          existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          incoming().keys().hasAll(['id', 'superAdminUid', 'initializedAt', 'updatedAt']) &&
+          incoming().id == 'bootstrap' &&
+          incoming().superAdminUid == request.auth.uid
+        )
+      );
+      allow update: if isValidId(settingId) && (
+        (settingId == 'site' && isContentAdmin() && isValidSiteSettings(incoming())) ||
+        (settingId == 'email_templates' && isCrmStaff() && isValidEmailTemplates(incoming())) ||
+        (settingId == 'backup_snapshot' && isSuperAdmin())
+      );
+      allow delete: if isValidId(settingId) && settingId == 'backup_snapshot' && isSuperAdmin();
+    }
+
+    match /activity_logs/{logId} {
+      allow get, list: if isWorkspaceStaff() || isHrAdmin();
+      allow create: if isValidId(logId) &&
+        isValidActivityLog(incoming()) &&
+        incoming().actorUid == request.auth.uid && (
+          isWorkspaceStaff() ||
+          isHrAdmin() ||
+          (
+            !exists(/databases/$(database)/documents/settings/bootstrap) &&
+            existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+            incoming().actorRole == 'super_admin'
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    match /employees/{employeeUid} {
+      allow get: if isValidId(employeeUid) && (isOwner(employeeUid) || isHrAdmin());
+      allow list: if isHrAdmin();
+      allow create: if isValidId(employeeUid) && (
+        (
+          isHrAdmin() &&
+          isValidEmployeeDoc(incoming(), employeeUid) &&
+          incoming().createdByUid == request.auth.uid &&
+          existsAfter(/databases/$(database)/documents/employeeIdIndex/$(incoming().employeeId.upper()))
+        ) ||
+        isValidEmployeeSelfClaim(employeeUid)
+      );
+      allow update: if isValidId(employeeUid) &&
+        isValidEmployeeDoc(incoming(), employeeUid) &&
+        (!('uid' in incoming()) || incoming().uid == employeeUid) &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdByUid == existing().createdByUid && (
+          isHrAdmin() ||
+          (
+            isOwner(employeeUid) &&
+            'uid' in existing() &&
+            !('uid' in incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /employeeIdIndex/{empIdKey} {
+      allow get: if isValidId(empIdKey) && (
+        isHrAdmin() ||
+        (
+          isSignedIn() &&
+          resource != null &&
+          existing().employeeUid == '' &&
+          'pendingEmail' in existing() &&
+          existing().pendingEmail == callerLowerEmail()
+        )
+      );
+      allow list: if isHrAdmin();
+      allow create: if isValidId(empIdKey) &&
+        isHrAdmin() &&
+        isValidEmployeeIdIndex(incoming(), empIdKey) && (
+          (isValidId(incoming().employeeUid) && existsAfter(/databases/$(database)/documents/employees/$(incoming().employeeUid))) ||
+          (incoming().employeeUid == '' && 'pendingEmail' in incoming() && existsAfter(/databases/$(database)/documents/employeeInvites/$(incoming().pendingEmail)))
+        );
+      allow update: if isValidId(empIdKey) &&
+        isValidEmployeeIdIndex(incoming(), empIdKey) &&
+        existing().employeeUid == '' &&
+        'pendingEmail' in existing() &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['employeeUid', 'pendingEmail']) && (
+          (
+            isSignedIn() &&
+            existing().pendingEmail == callerLowerEmail() &&
+            incoming().employeeUid == request.auth.uid &&
+            existsAfter(/databases/$(database)/documents/employees/$(request.auth.uid))
+          ) ||
+          (
+            isHrAdmin() &&
+            isValidId(incoming().employeeUid) &&
+            existsAfter(/databases/$(database)/documents/employees/$(incoming().employeeUid)) &&
+            !existsAfter(/databases/$(database)/documents/employeeInvites/$(existing().pendingEmail))
+          )
+        );
+      allow delete: if isValidId(empIdKey) &&
+        isHrAdmin() &&
+        existing().employeeUid == '' &&
+        'pendingEmail' in existing() &&
+        !existsAfter(/databases/$(database)/documents/employeeInvites/$(existing().pendingEmail));
+    }
+
+    match /employeeInvites/{inviteEmail} {
+      allow get: if isValidEmailDocId(inviteEmail) && (
+        isHrAdmin() ||
+        callerLowerEmail() == inviteEmail
+      );
+      allow list: if isHrAdmin();
+      allow create: if isValidEmailDocId(inviteEmail) &&
+        isHrAdmin() &&
+        isValidEmployeeInvite(incoming(), inviteEmail) &&
+        incoming().createdByUid == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/employeeIdIndex/$(incoming().employeeId.upper()));
+      allow update: if isValidEmailDocId(inviteEmail) &&
+        isHrAdmin() &&
+        isValidEmployeeInvite(incoming(), inviteEmail) &&
+        incoming().email == existing().email &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdByUid == existing().createdByUid;
+      allow delete: if isValidEmailDocId(inviteEmail) && (
+        isHrAdmin() ||
+        (callerLowerEmail() == inviteEmail && existsAfter(/databases/$(database)/documents/employees/$(request.auth.uid)))
+      );
+    }
+
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(recordId) && (
+        (isActiveEmployee(incoming().employeeUid) && isValidAttendanceByEmployeeCreate(incoming(), recordId)) ||
+        (isHrAdmin() && isValidAttendanceByHr(incoming(), recordId))
+      );
+      allow update: if isValidId(recordId) && (
+        (
+          isActiveEmployee(existing().employeeUid) &&
+          existing().punchOutAt == null &&
+          incoming().punchOutAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['punchOutAt'])
+        ) ||
+        (
+          isHrAdmin() &&
+          isValidAttendanceByHr(incoming(), recordId) &&
+          incoming().employeeUid == existing().employeeUid &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().workDate == existing().workDate &&
+          incoming().createdAt == existing().createdAt
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /leaveApplications/{leaveId} {
+      allow get: if isValidId(leaveId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(leaveId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidLeaveApplication(incoming(), leaveId) &&
+        incoming().status == 'pending' &&
+        !('reviewedByUid' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('reviewNote' in incoming()) &&
+        incoming().employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId;
+      allow update: if isValidId(leaveId) &&
+        isValidLeaveApplication(incoming(), leaveId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt && (
+          (
+            isActiveEmployee(existing().employeeUid) &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isHrAdmin() &&
+            existing().status == 'pending' &&
+            incoming().status in ['approved', 'rejected'] &&
+            incoming().reviewedByUid == request.auth.uid &&
+            ('reviewedAt' in incoming()) &&
+            incoming().reviewedAt is string &&
+            incoming().reviewedAt.size() >= 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewedByUid', 'reviewedAt', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(leaveId) && isHrAdmin();
+    }
+
+    match /leaveQuotaGrants/{grantId} {
+      allow get: if isValidId(grantId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(grantId) &&
+        isHrAdmin() &&
+        isValidLeaveQuotaGrant(incoming(), grantId) &&
+        incoming().grantedByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(grantId) && isHrAdmin();
+    }
+
+    match /payslips/{payslipId} {
+      allow get: if isValidId(payslipId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(payslipId) &&
+        isHrAdmin() &&
+        isValidPayslip(incoming(), payslipId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if isValidId(payslipId) &&
+        isHrAdmin() &&
+        isValidPayslip(incoming(), payslipId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(payslipId) && isHrAdmin();
+    }
+
+    match /attendanceCorrections/{reqId} {
+      allow get: if isValidId(reqId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(reqId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidAttendanceCorrection(incoming(), reqId) &&
+        incoming().status == 'pending' &&
+        !('reviewedByUid' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('reviewNote' in incoming()) &&
+        incoming().employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId;
+      allow update: if isValidId(reqId) &&
+        isValidAttendanceCorrection(incoming(), reqId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt && (
+          (
+            isActiveEmployee(existing().employeeUid) &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isHrAdmin() &&
+            existing().status == 'pending' &&
+            incoming().status in ['approved', 'rejected'] &&
+            incoming().reviewedByUid == request.auth.uid &&
+            ('reviewedAt' in incoming()) &&
+            incoming().reviewedAt is string &&
+            incoming().reviewedAt.size() >= 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewedByUid', 'reviewedAt', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /companyHolidays/{holidayId} {
+      allow get: if isValidId(holidayId) && (isHrAdmin() || isActiveEmployeeStaff());
+      allow list: if isHrAdmin() || isActiveEmployeeStaff();
+      allow create: if isValidId(holidayId) &&
+        isHrAdmin() &&
+        isValidCompanyHoliday(incoming(), holidayId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if isValidId(holidayId) &&
+        isHrAdmin() &&
+        isValidCompanyHoliday(incoming(), holidayId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(holidayId) && isHrAdmin();
+    }
+
+    match /companyNotices/{noticeId} {
+      allow get: if isValidId(noticeId) && (isHrAdmin() || isActiveEmployeeStaff());
+      allow list: if isHrAdmin() || isActiveEmployeeStaff();
+      allow create: if isValidId(noticeId) &&
+        isHrAdmin() &&
+        isValidCompanyNotice(incoming(), noticeId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if isValidId(noticeId) &&
+        isHrAdmin() &&
+        isValidCompanyNotice(incoming(), noticeId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(noticeId) && isHrAdmin();
+    }
+
+    match /employeeNoticeReads/{readId} {
+      allow get: if isValidId(readId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create, update: if isValidId(readId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidEmployeeNoticeRead(incoming(), readId);
+      allow delete: if false;
+    }
+
+    match /employeeDocuments/{docId} {
+      allow get: if isValidId(docId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(docId) &&
+        isHrAdmin() &&
+        isValidEmployeeDocument(incoming(), docId) &&
+        incoming().uploadedByUid == request.auth.uid;
+      allow update: if isValidId(docId) &&
+        isHrAdmin() &&
+        isValidEmployeeDocument(incoming(), docId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(docId) && isHrAdmin();
+    }
+
+    match /employeeDocumentFiles/{fileId} {
+      allow get: if isValidId(fileId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if false;
+      allow create: if isValidId(fileId) &&
+        isHrAdmin() &&
+        isValidEmployeeDocumentFile(incoming(), fileId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(fileId) && isHrAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) &&
+          isValidId(chunkId) &&
+          exists(/databases/$(database)/documents/employeeDocumentFiles/$(fileId)) &&
+          (
+            isHrAdmin() ||
+            isActiveEmployee(get(/databases/$(database)/documents/employeeDocumentFiles/$(fileId)).data.employeeUid)
+          );
+        allow list: if false;
+        allow create: if isValidId(fileId) &&
+          isValidId(chunkId) &&
+          isHrAdmin() &&
+          isValidEmployeeDocumentFileChunk(incoming(), chunkId) &&
+          (
+            exists(/databases/$(database)/documents/employeeDocumentFiles/$(fileId)) ||
+            existsAfter(/databases/$(database)/documents/employeeDocumentFiles/$(fileId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(fileId) && isValidId(chunkId) && isHrAdmin();
+      }
+    }
+
+    match /resignationRequests/{reqId} {
+      allow get: if isValidId(reqId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(reqId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidResignationRequest(incoming(), reqId) &&
+        incoming().status == 'submitted' &&
+        incoming().noticePeriodDays == 30 &&
+        (!('approvedLastWorkingDay' in incoming()) || incoming().approvedLastWorkingDay == '') &&
+        !('reviewedByUid' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('rejectionReason' in incoming()) &&
+        !('relievingLetterFileId' in incoming()) &&
+        !('experienceLetterFileId' in incoming()) &&
+        (!('archived' in incoming()) || incoming().archived == false) &&
+        incoming().employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId &&
+        !exists(/databases/$(database)/documents/resignationActiveLocks/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/resignationActiveLocks/$(request.auth.uid));
+      allow update: if isValidId(reqId) &&
+        isValidResignationRequest(incoming(), reqId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().submittedDate == existing().submittedDate &&
+        incoming().reason == existing().reason &&
+        incoming().proposedLastWorkingDay == existing().proposedLastWorkingDay && (
+          // Action 1: Employee withdraws own active resignation (submitted, under_review, notice_period)
+          (
+            isActiveEmployee(existing().employeeUid) &&
+            (!('archived' in existing()) || existing().archived == false) &&
+            existing().status in ['submitted', 'under_review', 'accepted', 'notice_period'] &&
+            incoming().status == 'withdrawn' &&
+            incoming().withdrawnBy == 'employee' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'withdrawnBy', 'withdrawnNote', 'statusHistory', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Super Admin reopens a final resignation back to under_review with mandatory reason
+          (
+            isSuperAdmin() &&
+            existing().status in ['completed', 'rejected', 'withdrawn'] &&
+            incoming().status == 'under_review' &&
+            incoming().reviewedByUid == request.auth.uid &&
+            ('reviewedAt' in incoming()) &&
+            incoming().reviewedAt is string && incoming().reviewedAt.size() >= 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'statusHistory', 'reviewedByUid', 'reviewedAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Super Admin archives/unarchives a resignation with mandatory reason (never hard-deletes)
+          (
+            isSuperAdmin() &&
+            ('archived' in incoming()) &&
+            incoming().archived is bool &&
+            ('archiveReason' in incoming()) &&
+            incoming().archiveReason is string &&
+            incoming().archiveReason.size() >= 5 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'archived', 'archivedByUid', 'archivedByName', 'archivedAt', 'archiveReason', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: HR / Super Admin workflow transition, remarks, clearance (notice_period only), or letters (completed only)
+          (
+            isHrAdmin() &&
+            incoming().reviewedByUid == request.auth.uid &&
+            ('reviewedAt' in incoming()) &&
+            incoming().reviewedAt is string && incoming().reviewedAt.size() >= 1 &&
+            isAllowedHrResignationTransition(existing().status, incoming().status) &&
+            // Clearance checkboxes editable ONLY in notice_period (or one-time legacy backfill adding missing keys)
+            (
+              incoming().exitChecklist == existing().exitChecklist ||
+              existing().status in ['notice_period', 'accepted'] ||
+              !('accessRevoked' in existing().exitChecklist)
+            ) &&
+            // Letters editable ONLY when status is completed
+            (
+              (
+                !incoming().diff(existing()).affectedKeys().hasAny([
+                  'relievingLetterFileId', 'relievingLetterName', 'relievingLetterUrl',
+                  'experienceLetterFileId', 'experienceLetterName', 'experienceLetterUrl'
+                ])
+              ) || existing().status == 'completed'
+            ) &&
+            // Moving to notice_period requires approvedLastWorkingDay
+            (
+              !(existing().status != 'notice_period' && incoming().status == 'notice_period') ||
+              (('approvedLastWorkingDay' in incoming()) && isValidDateString(incoming().approvedLastWorkingDay))
+            ) &&
+            // Moving to rejected requires rejectionReason >= 5 chars
+            (
+              !(existing().status != 'rejected' && incoming().status == 'rejected') ||
+              (('rejectionReason' in incoming()) && incoming().rejectionReason is string && incoming().rejectionReason.size() >= 5)
+            ) &&
+            // Moving to completed requires all 5 clearance flags true AND approvedLastWorkingDay <= today IST
+            (
+              !(existing().status != 'completed' && incoming().status == 'completed') ||
+              (
+                allFiveClearanceFlagsTrue(incoming().exitChecklist) &&
+                ('approvedLastWorkingDay' in incoming()) &&
+                isValidDateString(incoming().approvedLastWorkingDay) &&
+                incoming().approvedLastWorkingDay <= istDateString(request.time)
+              )
+            ) &&
+            // Cannot change status out of final states here (must use Super Admin Reopen branch)
+            (
+              !(existing().status in ['completed', 'rejected', 'withdrawn']) ||
+              incoming().status == existing().status
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reasonCategory', 'approvedLastWorkingDay', 'noticePeriodDays',
+              'rejectionReason', 'withdrawnBy', 'withdrawnNote', 'exitChecklist',
+              'hrRemarks', 'exitFeedback',
+              'relievingLetterFileId', 'relievingLetterName', 'relievingLetterUrl',
+              'experienceLetterFileId', 'experienceLetterName', 'experienceLetterUrl',
+              'archived', 'statusHistory', 'reviewedByUid', 'reviewedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+
+      match /hrPrivate/{docId} {
+        allow get: if isValidId(reqId) && docId == 'notes' && isHrAdmin();
+        allow list: if false;
+        allow create, update: if isValidId(reqId) &&
+          docId == 'notes' &&
+          isHrAdmin() &&
+          isValidResignationInternalNotes(incoming(), reqId) &&
+          incoming().updatedByUid == request.auth.uid;
+        allow delete: if false;
+      }
+    }
+
+    match /resignationActiveLocks/{empUid} {
+      allow get: if isValidId(empUid) && (isHrAdmin() || isActiveEmployee(empUid));
+      allow list: if false;
+      allow create, update: if isValidId(empUid) &&
+        isValidResignationActiveLock(incoming(), empUid) &&
+        (isHrAdmin() || isActiveEmployee(empUid));
+      allow delete: if isValidId(empUid) && (isHrAdmin() || isActiveEmployee(empUid));
+    }
+
+    match /hrNotifications/{notifId} {
+      allow get: if isValidId(notifId) && (
+        (isHrAdmin() && existing().recipientType == 'hr') ||
+        (existing().recipientType == 'employee' && isActiveEmployee(existing().recipientUid))
+      );
+      allow list: if (isHrAdmin() && resource.data.recipientType == 'hr') ||
+        (isSignedIn() && resource.data.recipientType == 'employee' && resource.data.recipientUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(notifId) &&
+        isValidHrNotification(incoming(), notifId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().read == false && (
+          (isHrAdmin() && incoming().recipientType == 'employee') ||
+          (isActiveEmployeeStaff() && incoming().recipientType == 'hr' && incoming().recipientUid == 'hr_team')
+        );
+      allow update: if isValidId(notifId) &&
+        isValidHrNotification(incoming(), notifId) &&
+        incoming().id == existing().id &&
+        incoming().recipientType == existing().recipientType &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().read == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) && (
+          (isHrAdmin() && existing().recipientType == 'hr') ||
+          (existing().recipientType == 'employee' && isActiveEmployee(existing().recipientUid))
+        );
+      allow delete: if false;
+    }
+
+    match /profileUpdateRequests/{reqId} {
+      allow get: if isValidId(reqId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(reqId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidProfileUpdateRequest(incoming(), reqId) &&
+        incoming().status == 'pending' &&
+        !('reviewedByUid' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('reviewNote' in incoming()) &&
+        incoming().employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId;
+      allow update: if isValidId(reqId) &&
+        isValidProfileUpdateRequest(incoming(), reqId) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt && (
+          (
+            isActiveEmployee(existing().employeeUid) &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isHrAdmin() &&
+            existing().status == 'pending' &&
+            incoming().status in ['approved', 'rejected'] &&
+            incoming().reviewedByUid == request.auth.uid &&
+            ('reviewedAt' in incoming()) &&
+            incoming().reviewedAt is string &&
+            incoming().reviewedAt.size() >= 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewedByUid', 'reviewedAt', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /noticeAttachments/{attachmentId} {
+      allow get: if isValidId(attachmentId) && (isHrAdmin() || isActiveEmployeeStaff());
+      allow list: if false;
+      allow create: if isValidId(attachmentId) &&
+        isHrAdmin() &&
+        isValidNoticeAttachment(incoming(), attachmentId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(attachmentId) && isHrAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(attachmentId) &&
+          isValidId(chunkId) &&
+          (isHrAdmin() || isActiveEmployeeStaff()) &&
+          exists(/databases/$(database)/documents/noticeAttachments/$(attachmentId));
+        allow list: if false;
+        allow create: if isValidId(attachmentId) &&
+          isValidId(chunkId) &&
+          isHrAdmin() &&
+          isValidNoticeAttachmentChunk(incoming(), chunkId) &&
+          (
+            exists(/databases/$(database)/documents/noticeAttachments/$(attachmentId)) ||
+            existsAfter(/databases/$(database)/documents/noticeAttachments/$(attachmentId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(attachmentId) && isValidId(chunkId) && isHrAdmin();
+      }
+    }
+
+    match /dailyReports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isHrAdmin() ||
+        isActiveEmployee(existing().employeeUid)
+      );
+      allow list: if isHrAdmin() ||
+        (isSignedIn() && resource.data.employeeUid == request.auth.uid && isActiveEmployee(request.auth.uid));
+      allow create: if isValidId(reportId) &&
+        isActiveEmployee(incoming().employeeUid) &&
+        isValidDailyReport(incoming(), reportId) &&
+        incoming().employeeId == get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.employeeId;
+      allow update: if isValidId(reportId) &&
+        isValidDailyReport(incoming(), reportId) &&
+        isActiveEmployee(existing().employeeUid) &&
+        incoming().id == existing().id &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().reportDate == existing().reportDate &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'summary', 'blockers', 'nextPlan', 'hoursWorked', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

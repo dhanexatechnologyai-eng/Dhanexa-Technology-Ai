@@ -1,0 +1,4 @@
+public/robots.txt
+public/sitemap.xml
+src/components/Seo.tsx
+src/components/NotFoundPage.tsx

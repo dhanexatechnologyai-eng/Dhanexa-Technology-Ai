@@ -1,0 +1,52 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Strict raster-only image validation (SVG explicitly blocked to prevent stored XSS)
+    function isSafeRasterImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
+    }
+
+    // Portfolio case study banners (active uploads migrated to RBAC-enforced cmsMedia in Firestore)
+    match /portfolio/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Site branding & logo assets (active uploads migrated to RBAC-enforced cmsMedia in Firestore)
+    match /settings/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Legacy notice storage path locked down (active notices use Firestore-backed RBAC chunks)
+    match /company_notices/{fileName} {
+      allow read: if isVerifiedUser();
+      allow write: if false;
+    }
+
+    // Legacy employee document storage path locked to owning employee only (active docs use Firestore-backed HR RBAC chunks)
+    match /employee_documents/{employeeUid}/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == employeeUid;
+      allow write: if false;
+    }
+
+    // User-owned media uploads strictly bounded to owner + safe raster images (no HTML/JS/SVG/executables)
+    match /media/{userId}/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isVerifiedUser() && request.auth.uid == userId && isSafeRasterImage();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
