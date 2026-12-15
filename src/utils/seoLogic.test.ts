@@ -169,6 +169,8 @@ test('resolveEffectiveSeoTags produces indexable absolute tags for public home a
   );
   assert.equal(resolved404.documentTitle, 'Page Not Found | Dhanexa Technologies');
   assert.equal(resolved404.robots, 'noindex, nofollow');
+  assert.equal(resolved404.canonicalUrl, '');
+  assert.equal(resolved404.ogUrl, '');
   assert.equal(resolved404.jsonLd, null);
 });
 
@@ -190,8 +192,19 @@ test('buildPublicSiteJsonLd generates valid Schema.org @graph with Organization+
   assert.equal(graph.length, 4);
   assert.deepEqual(graph[0]['@type'], ['Organization', 'LocalBusiness']);
   assert.equal(graph[0]['sameAs'], undefined);
+  assert.equal(
+    (graph[0]['address'] as Record<string, unknown>)['streetAddress'],
+    '3rd Floor, O-HUB, Chandaka Industrial Estate, SEZ, Patia'
+  );
   assert.ok(graph[0]['geo']);
   assert.ok(graph[0]['contactPoint']);
+  const offerCatalog = graph[0]['hasOfferCatalog'] as {
+    itemListElement: Array<{ itemOffered: Record<string, unknown> }>;
+  };
+  assert.equal(offerCatalog.itemListElement.length, 5);
+  assert.deepEqual(offerCatalog.itemListElement[0].itemOffered['provider'], {
+    '@id': `${SITE_URL}/#organization`,
+  });
   assert.equal(graph[1]['@type'], 'WebSite');
   assert.equal(graph[2]['@type'], 'SoftwareApplication');
   assert.equal(graph[2]['name'], 'ShristiAI');

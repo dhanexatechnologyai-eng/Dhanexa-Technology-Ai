@@ -267,26 +267,25 @@ export const FAQSection: React.FC<FAQSectionProps> = ({
                 </button>
 
                 {/* Compact Expandable Answer */}
-                {isOpen && (
-                  <div
-                    id={`faq-answer-${item.id}`}
-                    role="region"
-                    aria-labelledby={`faq-header-${item.id}`}
-                    className="px-4 pb-3 pt-2 text-slate-300 text-xs leading-relaxed border-t border-slate-800/60"
-                  >
-                    <p className="font-normal">{item.answer}</p>
+                <div
+                  id={`faq-answer-${item.id}`}
+                  role="region"
+                  aria-labelledby={`faq-header-${item.id}`}
+                  hidden={!isOpen}
+                  className="px-4 pb-3 pt-2 text-slate-300 text-xs leading-relaxed border-t border-slate-800/60"
+                >
+                  <p className="font-normal">{item.answer}</p>
 
-                    {/* Quiet inline topic tags */}
-                    <div className="mt-2 pt-2 border-t border-slate-800/50 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
-                      <span className="font-semibold">Topics:</span>
-                      {item.tags.map((tag, idx) => (
-                        <span key={idx} className="text-slate-300">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
+                  {/* Quiet inline topic tags */}
+                  <div className="mt-2 pt-2 border-t border-slate-800/50 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                    <span className="font-semibold">Topics:</span>
+                    {item.tags.map((tag, idx) => (
+                      <span key={idx} className="text-slate-300">
+                        #{tag}
+                      </span>
+                    ))}
                   </div>
-                )}
+                </div>
               </div>
             );
           };

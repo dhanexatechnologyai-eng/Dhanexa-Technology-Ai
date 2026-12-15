@@ -3,6 +3,7 @@ import http from 'http';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import {
@@ -16,6 +17,11 @@ import {
   validateLeadSubmissionPayload,
   validatePartnerSubmissionPayload,
 } from './src/utils/leadValidation.ts';
+import {
+  classifyServerHtmlRoute,
+  computeCanonicalRedirectUrl,
+  transformHtmlForRoute,
+} from './src/utils/serverSeo.ts';
 
 dotenv.config();
 
@@ -93,6 +99,24 @@ app.set('trust proxy', 1);
 const PORT = resolveServerPort();
 const HOST = resolveCliArg('--host') || '0.0.0.0';
 
+// Production-only canonical HTTPS & apex domain redirect (dhanexatechnologies.site)
+app.use((req, res, next) => {
+  const redirectTarget = computeCanonicalRedirectUrl({
+    isProduction: process.env.NODE_ENV === 'production',
+    hostHeader: req.headers.host,
+    forwardedProto:
+      typeof req.headers['x-forwarded-proto'] === 'string'
+        ? req.headers['x-forwarded-proto']
+        : undefined,
+    protocol: req.protocol,
+    originalUrl: req.originalUrl,
+  });
+  if (redirectTarget) {
+    return res.redirect(301, redirectTarget);
+  }
+  return next();
+});
+
 // Security response headers (AI Studio iframe-compatible CSP + strict MIME & privacy headers)
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -118,21 +142,17 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV === 'production' || req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
-  const reqPath = (req.path || '/').toLowerCase();
+  const routeKind = classifyServerHtmlRoute(req.path || '/');
   if (
-    reqPath === '/admin' ||
-    reqPath.startsWith('/admin/') ||
-    reqPath === '/employee' ||
-    reqPath.startsWith('/employee/') ||
-    reqPath === '/login' ||
-    reqPath.startsWith('/login/') ||
-    reqPath === '/profile' ||
-    reqPath.startsWith('/profile/') ||
-    reqPath === '/api' ||
-    reqPath.startsWith('/api/')
+    routeKind === 'admin' ||
+    routeKind === 'employee' ||
+    routeKind === 'private_not_found' ||
+    routeKind === 'not_found' ||
+    (req.path || '/').toLowerCase() === '/api' ||
+    (req.path || '/').toLowerCase().startsWith('/api/')
   ) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  } else if (reqPath === '/' || reqPath === '/index.html') {
+  } else if (routeKind === 'home') {
     res.setHeader(
       'X-Robots-Tag',
       'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
@@ -520,8 +540,56 @@ app.get('/api/admin/session', requireSignedIn, async (req: AuthenticatedRequest,
   });
 });
 
+const COMPRESSIBLE_MIME_BY_EXT: Record<string, string> = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+
+function negotiateCompression(req: express.Request): 'br' | 'gzip' | null {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '').toLowerCase();
+  if (!acceptEncoding || req.headers.range) return null;
+  if (/\bbr\b/.test(acceptEncoding)) return 'br';
+  if (/\bgzip\b/.test(acceptEncoding)) return 'gzip';
+  return null;
+}
+
+function sendCompressedTextBuffer(
+  req: express.Request,
+  res: express.Response,
+  statusCode: number,
+  contentType: string,
+  content: string | Buffer,
+  cacheControl: string
+) {
+  const rawBuffer = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf-8');
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('Vary', 'Accept-Encoding');
+
+  if (rawBuffer.byteLength < 1024 || req.method === 'HEAD') {
+    return res.status(statusCode).send(rawBuffer);
+  }
+
+  const encoding = negotiateCompression(req);
+  if (encoding === 'br') {
+    res.setHeader('Content-Encoding', 'br');
+    return res.status(statusCode).send(zlib.brotliCompressSync(rawBuffer));
+  }
+  if (encoding === 'gzip') {
+    res.setHeader('Content-Encoding', 'gzip');
+    return res.status(statusCode).send(zlib.gzipSync(rawBuffer));
+  }
+  return res.status(statusCode).send(rawBuffer);
+}
+
 function serveStaticSeoFile(filename: 'robots.txt' | 'sitemap.xml', contentType: string) {
-  return (_req: express.Request, res: express.Response) => {
+  return (req: express.Request, res: express.Response) => {
     const candidates =
       process.env.NODE_ENV === 'production'
         ? [path.join(__dirname, 'dist', filename), path.join(__dirname, 'public', filename)]
@@ -530,9 +598,8 @@ function serveStaticSeoFile(filename: 'robots.txt' | 'sitemap.xml', contentType:
     if (!filePath) {
       return res.status(404).type('text/plain; charset=utf-8').send('Not Found');
     }
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.sendFile(filePath);
+    const raw = fs.readFileSync(filePath);
+    return sendCompressedTextBuffer(req, res, 200, contentType, raw, 'public, max-age=3600');
   };
 }
 
@@ -565,6 +632,30 @@ async function startServer() {
     app.use(async (req, res, next) => {
       try {
         const vite = await viteReady;
+        const routeKind = classifyServerHtmlRoute(req.path || '/');
+        const acceptsHtml = String(req.headers.accept || '').toLowerCase().includes('text/html');
+
+        if (
+          req.method === 'GET' &&
+          acceptsHtml &&
+          routeKind !== 'static_or_api' &&
+          routeKind !== 'home'
+        ) {
+          const rawHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+          const routeHtml = transformHtmlForRoute(rawHtml, routeKind);
+          const transformed = await vite.transformIndexHtml(req.originalUrl, routeHtml);
+          const status =
+            routeKind === 'not_found' || routeKind === 'private_not_found' ? 404 : 200;
+          return sendCompressedTextBuffer(
+            req,
+            res,
+            status,
+            'text/html; charset=utf-8',
+            transformed,
+            'no-cache'
+          );
+        }
+
         vite.middlewares(req, res, next);
       } catch (err) {
         next(err);
@@ -577,9 +668,87 @@ async function startServer() {
       process.exit(1);
     });
   } else {
-    app.use(express.static(path.join(__dirname, 'dist')));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+    const distDir = path.join(__dirname, 'dist');
+    const distHtmlPath = path.join(distDir, 'index.html');
+    const cachedDistHtml = fs.existsSync(distHtmlPath)
+      ? fs.readFileSync(distHtmlPath, 'utf-8')
+      : null;
+
+    // Serve compressed text/JS/CSS/SVG/JSON static build assets with immutable cache for hashed /assets/*
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.headers.range) return next();
+      const relPath = decodeURIComponent((req.path || '/').replace(/^\/+/, ''));
+      if (!relPath || relPath === 'index.html') return next();
+      const ext = path.extname(relPath).toLowerCase();
+      const contentType = COMPRESSIBLE_MIME_BY_EXT[ext];
+      if (!contentType) return next();
+
+      const resolved = path.resolve(distDir, relPath);
+      if (!resolved.startsWith(distDir + path.sep)) return next();
+
+      fs.stat(resolved, (err, stats) => {
+        if (err || !stats.isFile()) return next();
+        const encoding = negotiateCompression(req);
+        if (!encoding || stats.size < 1024) return next();
+
+        const isHashedAsset = relPath.startsWith('assets/');
+        res.setHeader('Content-Type', contentType);
+        res.setHeader(
+          'Cache-Control',
+          isHashedAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
+        );
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Encoding', encoding);
+
+        const stream = fs.createReadStream(resolved);
+        const compressor =
+          encoding === 'br' ? zlib.createBrotliCompress() : zlib.createGzip();
+        stream.on('error', next);
+        compressor.on('error', next);
+        return stream.pipe(compressor).pipe(res);
+      });
+    });
+
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+        index: false,
+      })
+    );
+
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '1h',
+      })
+    );
+
+    app.get('*', (req, res) => {
+      const routeKind = classifyServerHtmlRoute(req.path || '/');
+      if (routeKind === 'static_or_api') {
+        return res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+      }
+
+      const rawHtml =
+        cachedDistHtml ||
+        (fs.existsSync(distHtmlPath) ? fs.readFileSync(distHtmlPath, 'utf-8') : '');
+      if (!rawHtml) {
+        return res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+      }
+
+      const routeHtml = transformHtmlForRoute(rawHtml, routeKind);
+      const status =
+        routeKind === 'not_found' || routeKind === 'private_not_found' ? 404 : 200;
+      return sendCompressedTextBuffer(
+        req,
+        res,
+        status,
+        'text/html; charset=utf-8',
+        routeHtml,
+        'no-cache'
+      );
     });
   }
 

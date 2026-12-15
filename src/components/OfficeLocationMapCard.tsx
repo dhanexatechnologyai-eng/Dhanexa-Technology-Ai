@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   APILoadingStatus,
   APIProvider,
@@ -285,9 +285,35 @@ export const OfficeLocationMapCard: React.FC<OfficeLocationMapCardProps> = ({
 }) => {
   const areaSubtitle = useMemo(() => extractAreaSubtitle(address), [address]);
   const externalFallbackUrl = useMemo(() => buildGoogleMapsExternalUrl(address), [address]);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [shouldMountMap, setShouldMountMap] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  );
+
+  useEffect(() => {
+    if (shouldMountMap) return;
+    const node = cardRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setShouldMountMap(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldMountMap(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '500px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldMountMap]);
 
   return (
     <div
+      ref={cardRef}
       data-testid="office-location-map-card"
       className="office-map-card relative overflow-hidden rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-emerald-500/40 ring-1 ring-inset ring-slate-900/5 dark:ring-white/[0.04] transition-all duration-200 group"
     >
@@ -321,20 +347,24 @@ export const OfficeLocationMapCard: React.FC<OfficeLocationMapCardProps> = ({
       {/* Balanced Map Viewport replacing the HQ card slot */}
       <div className="relative w-full h-[200px]">
         {GOOGLE_MAPS_API_KEY ? (
-          <APIProvider
-            apiKey={GOOGLE_MAPS_API_KEY}
-            libraries={['places', 'marker']}
-            language="en"
-            region="IN"
-          >
-            <OfficeMapViewport
-              address={address}
-              phone={phone}
-              email={email}
-              officeHours={officeHours}
-              externalFallbackUrl={externalFallbackUrl}
-            />
-          </APIProvider>
+          shouldMountMap ? (
+            <APIProvider
+              apiKey={GOOGLE_MAPS_API_KEY}
+              libraries={['places', 'marker']}
+              language="en"
+              region="IN"
+            >
+              <OfficeMapViewport
+                address={address}
+                phone={phone}
+                email={email}
+                officeHours={officeHours}
+                externalFallbackUrl={externalFallbackUrl}
+              />
+            </APIProvider>
+          ) : (
+            <MapInitializingSkeleton label="Preparing map view..." />
+          )
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center bg-slate-950/60 office-map-fallback">
             <p className="text-[11px] text-slate-400">

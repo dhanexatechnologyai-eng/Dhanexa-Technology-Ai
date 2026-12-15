@@ -138,16 +138,54 @@ export const HeroOrbit: React.FC<HeroOrbitProps> = ({
     let rafId = 0;
     let lastTimestamp: number | null = null;
     let cancelled = false;
+    let isInViewport = true;
+
+    const scheduleNextFrame = () => {
+      if (cancelled || rafId !== 0) return;
+      if (!isInViewport || document.visibilityState !== 'visible') return;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTimestamp = null;
+    };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         lastTimestamp = null;
+        scheduleNextFrame();
+      } else {
+        stopLoop();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    let observer: IntersectionObserver | null = null;
+    const stageEl = stageRef.current;
+    if (stageEl && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          isInViewport = visible;
+          if (visible) {
+            lastTimestamp = null;
+            scheduleNextFrame();
+          } else {
+            stopLoop();
+          }
+        },
+        { threshold: 0.01 }
+      );
+      observer.observe(stageEl);
+    }
+
     const tick = (now: number) => {
-      if (cancelled) return;
+      rafId = 0;
+      if (cancelled || !isInViewport || document.visibilityState !== 'visible') return;
       const timestamp = Number.isFinite(now) ? now : Date.now();
       if (lastTimestamp === null) {
         lastTimestamp = timestamp;
@@ -177,14 +215,15 @@ export const HeroOrbit: React.FC<HeroOrbitProps> = ({
       }
 
       applyCardTransforms();
-      rafId = window.requestAnimationFrame(tick);
+      scheduleNextFrame();
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    scheduleNextFrame();
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
+      observer?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);

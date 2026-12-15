@@ -18,7 +18,6 @@ import {
   cleanPhoneNumber,
   sanitizePhoneInput,
 } from '../utils/leadValidation.ts';
-import { downloadProjectBriefPdf } from '../utils/pdfGenerator.ts';
 import {
   getCaseConsultationConfig,
   getServiceConsultationConfig,
@@ -328,7 +327,10 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => downloadProjectBriefPdf(submittedTicket)}
+                onClick={async () => {
+                  const { downloadProjectBriefPdf } = await import('../utils/pdfGenerator.ts');
+                  downloadProjectBriefPdf(submittedTicket);
+                }}
                 data-testid="download-demo-brief-pdf"
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >

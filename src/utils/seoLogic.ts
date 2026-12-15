@@ -230,7 +230,7 @@ export function buildPublicSiteJsonLd(
     },
     address: {
       '@type': 'PostalAddress',
-      streetAddress: '3rd Floor, O-Hub, Chandaka Industrial Estate, SEZ, Patia',
+      streetAddress: '3rd Floor, O-HUB, Chandaka Industrial Estate, SEZ, Patia',
       addressLocality: 'Bhubaneswar',
       addressRegion: 'Odisha',
       postalCode: '751024',
@@ -270,6 +270,12 @@ export function buildPublicSiteJsonLd(
           itemOffered: {
             '@type': 'Service',
             name: 'College ERP with Biometric & RFID Smart Attendance',
+            serviceType: 'College ERP Software & Smart Attendance',
+            provider: { '@id': `${SITE_URL}/#organization` },
+            areaServed: [
+              { '@type': 'State', name: 'Odisha' },
+              { '@type': 'Country', name: 'India' },
+            ],
             description:
               'Automated face biometric and RFID campus attendance ERP with anti-proxy liveness detection and WhatsApp parent alerts.',
           },
@@ -279,6 +285,12 @@ export function buildPublicSiteJsonLd(
           itemOffered: {
             '@type': 'Service',
             name: 'ShristiAI – Multilingual & Odia AI Copilot',
+            serviceType: 'Multilingual & Odia AI Assistant',
+            provider: { '@id': `${SITE_URL}/#organization` },
+            areaServed: [
+              { '@type': 'State', name: 'Odisha' },
+              { '@type': 'Country', name: 'India' },
+            ],
             description:
               'Regional language AI engine built for Odia and English institutional counseling, student support, and workflow automation.',
           },
@@ -288,6 +300,12 @@ export function buildPublicSiteJsonLd(
           itemOffered: {
             '@type': 'Service',
             name: 'Custom Software Development',
+            serviceType: 'Custom Software Development',
+            provider: { '@id': `${SITE_URL}/#organization` },
+            areaServed: [
+              { '@type': 'State', name: 'Odisha' },
+              { '@type': 'Country', name: 'India' },
+            ],
             description:
               'Tailored GST billing, inventory suites, enterprise automation, and cloud software engineered for Indian organizations.',
           },
@@ -297,6 +315,12 @@ export function buildPublicSiteJsonLd(
           itemOffered: {
             '@type': 'Service',
             name: 'Web & Mobile Application Development',
+            serviceType: 'Website and Mobile App Development',
+            provider: { '@id': `${SITE_URL}/#organization` },
+            areaServed: [
+              { '@type': 'State', name: 'Odisha' },
+              { '@type': 'Country', name: 'India' },
+            ],
             description:
               'High-performance responsive websites, e-commerce platforms, and cross-platform React Native & Flutter mobile applications.',
           },
@@ -306,6 +330,12 @@ export function buildPublicSiteJsonLd(
           itemOffered: {
             '@type': 'Service',
             name: 'Technical SEO & Digital Growth',
+            serviceType: 'Search Engine Optimization & Digital Growth',
+            provider: { '@id': `${SITE_URL}/#organization` },
+            areaServed: [
+              { '@type': 'State', name: 'Odisha' },
+              { '@type': 'Country', name: 'India' },
+            ],
             description:
               'Search engine optimization, structured data engineering, and digital growth campaigns for institutions and enterprises.',
           },
@@ -451,10 +481,16 @@ export function resolveEffectiveSeoTags(
   const explicitCanonical = seo.canonicalUrl ? toAbsoluteSiteUrl(seo.canonicalUrl) : '';
   const explicitOgUrl = seo.ogUrl ? toAbsoluteSiteUrl(seo.ogUrl) : '';
 
-  const canonicalUrl = isPrivateOrError
+  const canonicalUrl = options.isNotFoundRoute
+    ? ''
+    : isPrivateOrError
     ? fallbackCanonical
     : explicitCanonical || explicitOgUrl || fallbackCanonical;
-  const ogUrl = isPrivateOrError ? fallbackCanonical : explicitOgUrl || canonicalUrl;
+  const ogUrl = options.isNotFoundRoute
+    ? ''
+    : isPrivateOrError
+    ? fallbackCanonical
+    : explicitOgUrl || canonicalUrl;
 
   const twitterCard = seo.twitterCard || 'summary_large_image';
   const twitterTitle = seo.twitterTitle || ogTitle;
@@ -605,14 +641,24 @@ export function applySeoMetadataToDocument(docRef: Document, tags: ResolvedSeoTa
   upsertMetaTag(docRef, 'property', 'og:title', tags.ogTitle);
   upsertMetaTag(docRef, 'property', 'og:description', tags.ogDescription);
   upsertMetaTag(docRef, 'property', 'og:image', tags.ogImage);
-  upsertMetaTag(docRef, 'property', 'og:image:alt', tags.ogTitle);
+  upsertMetaTag(
+    docRef,
+    'property',
+    'og:image:alt',
+    'Dhanexa Technologies Pvt. Ltd. — Software, College ERP & ShristiAI'
+  );
   upsertMetaTag(docRef, 'property', 'og:url', tags.ogUrl);
 
   upsertMetaTag(docRef, 'name', 'twitter:card', tags.twitterCard);
   upsertMetaTag(docRef, 'name', 'twitter:title', tags.twitterTitle);
   upsertMetaTag(docRef, 'name', 'twitter:description', tags.twitterDescription);
   upsertMetaTag(docRef, 'name', 'twitter:image', tags.twitterImage);
-  upsertMetaTag(docRef, 'name', 'twitter:image:alt', tags.twitterTitle);
+  upsertMetaTag(
+    docRef,
+    'name',
+    'twitter:image:alt',
+    'Dhanexa Technologies Pvt. Ltd. — Software, College ERP & ShristiAI'
+  );
 
   upsertCanonicalLink(docRef, tags.canonicalUrl);
   upsertJsonLdScript(docRef, tags.jsonLd);

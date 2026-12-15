@@ -19,7 +19,6 @@ import {
   cleanPhoneNumber,
   sanitizePhoneInput,
 } from '../utils/leadValidation.ts';
-import { downloadProjectBriefPdf } from '../utils/pdfGenerator.ts';
 import { OfficeLocationMapCard } from './OfficeLocationMapCard.tsx';
 import { buildConsentMetadata } from '../utils/dpdpCompliance.ts';
 
@@ -156,8 +155,9 @@ export const EnquirySection: React.FC<EnquirySectionProps> = ({
     }
   };
 
-  const handleDownloadBrief = () => {
+  const handleDownloadBrief = async () => {
     if (!submittedBrief) return;
+    const { downloadProjectBriefPdf } = await import('../utils/pdfGenerator.ts');
     downloadProjectBriefPdf(submittedBrief.submission, siteSettings);
   };
 

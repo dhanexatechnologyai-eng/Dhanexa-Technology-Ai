@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Hero } from './components/Hero.tsx';
@@ -10,20 +10,46 @@ import { PortfolioSection } from './components/PortfolioSection.tsx';
 import { FAQSection } from './components/FAQSection.tsx';
 import { EnquirySection } from './components/EnquirySection.tsx';
 import { Footer } from './components/Footer.tsx';
-import { DemoRequestModal } from './components/DemoRequestModal.tsx';
-import { AdminLeadsDrawer } from './components/AdminLeadsDrawer.tsx';
-import { UserHistoryModal } from './components/UserHistoryModal.tsx';
-import { PartnerPortalModal } from './components/PartnerPortalModal.tsx';
-import { AuthModal } from './components/AuthModal.tsx';
-import { SettingsModal } from './components/SettingsModal.tsx';
-import { AccountModal } from './components/AccountModal.tsx';
 import { ToastNotification } from './components/ToastNotification.tsx';
-import { AdminPortalPage } from './components/admin/AdminPortalPage.tsx';
-import { EmployeePortalPage } from './components/employee/EmployeePortalPage.tsx';
 import { Seo } from './components/Seo.tsx';
-import { NotFoundPage } from './components/NotFoundPage.tsx';
-import { LegalModalTab, PrivacyLegalModal } from './components/PrivacyLegalModal.tsx';
+import type { LegalModalTab } from './components/PrivacyLegalModal.tsx';
 import { PrivacyConsentBanner } from './components/PrivacyConsentBanner.tsx';
+
+const DemoRequestModal = lazy(() =>
+  import('./components/DemoRequestModal.tsx').then((m) => ({ default: m.DemoRequestModal }))
+);
+const AdminLeadsDrawer = lazy(() =>
+  import('./components/AdminLeadsDrawer.tsx').then((m) => ({ default: m.AdminLeadsDrawer }))
+);
+const UserHistoryModal = lazy(() =>
+  import('./components/UserHistoryModal.tsx').then((m) => ({ default: m.UserHistoryModal }))
+);
+const PartnerPortalModal = lazy(() =>
+  import('./components/PartnerPortalModal.tsx').then((m) => ({ default: m.PartnerPortalModal }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal.tsx').then((m) => ({ default: m.AuthModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal.tsx').then((m) => ({ default: m.SettingsModal }))
+);
+const AccountModal = lazy(() =>
+  import('./components/AccountModal.tsx').then((m) => ({ default: m.AccountModal }))
+);
+const AdminPortalPage = lazy(() =>
+  import('./components/admin/AdminPortalPage.tsx').then((m) => ({ default: m.AdminPortalPage }))
+);
+const EmployeePortalPage = lazy(() =>
+  import('./components/employee/EmployeePortalPage.tsx').then((m) => ({
+    default: m.EmployeePortalPage,
+  }))
+);
+const NotFoundPage = lazy(() =>
+  import('./components/NotFoundPage.tsx').then((m) => ({ default: m.NotFoundPage }))
+);
+const PrivacyLegalModal = lazy(() =>
+  import('./components/PrivacyLegalModal.tsx').then((m) => ({ default: m.PrivacyLegalModal }))
+);
 import {
   loadSiteConsentPreferences,
   saveSiteConsentPreferences,
@@ -682,7 +708,11 @@ const DhanexaPortalApp: React.FC = () => {
   if (isNotFoundRoute) {
     const unknownPath =
       typeof window !== 'undefined' ? window.location.pathname : '/404';
-    return <NotFoundPage pathname={unknownPath} onGoHome={() => navigateToPath('/')} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+        <NotFoundPage pathname={unknownPath} onGoHome={() => navigateToPath('/')} />
+      </Suspense>
+    );
   }
 
   if (isEmployeeRoute) {
@@ -696,20 +726,22 @@ const DhanexaPortalApp: React.FC = () => {
           siteName={resolvedSeoTags.ogSiteName}
           noindex
         />
-        <EmployeePortalPage
-          siteSettings={siteSettings}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onExitPortal={() => navigateToPath('/')}
-          onOpenAdminPanel={
-            isAdmin
-              ? () => {
-                  setAdminInitialModule(getDefaultAdminModule(adminRole));
-                  navigateToPath('/admin');
-                }
-              : undefined
-          }
-        />
+        <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+          <EmployeePortalPage
+            siteSettings={siteSettings}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onExitPortal={() => navigateToPath('/')}
+            onOpenAdminPanel={
+              isAdmin
+                ? () => {
+                    setAdminInitialModule(getDefaultAdminModule(adminRole));
+                    navigateToPath('/admin');
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
       </>
     );
   }
@@ -725,13 +757,15 @@ const DhanexaPortalApp: React.FC = () => {
           siteName={resolvedSeoTags.ogSiteName}
           noindex
         />
-        <AdminPortalPage
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onExitAdmin={() => navigateToPath('/')}
-          onOpenEmployeePortal={() => navigateToPath('/employee')}
-          initialModule={adminInitialModule}
-        />
+        <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+          <AdminPortalPage
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onExitAdmin={() => navigateToPath('/')}
+            onOpenEmployeePortal={() => navigateToPath('/employee')}
+            initialModule={adminInitialModule}
+          />
+        </Suspense>
       </>
     );
   }
@@ -855,91 +889,121 @@ const DhanexaPortalApp: React.FC = () => {
         onOpenConsentBanner={() => setConsentBannerForcedOpen(true)}
       />
 
-      <DemoRequestModal
-        isOpen={demoModalOpen}
-        onClose={() => {
-          setDemoModalOpen(false);
-          setSelectedCaseStudy(null);
-        }}
-        onDemoSubmitted={handleLeadSubmitted}
-        caseStudy={selectedCaseStudy}
-        services={publicServices}
-        siteSettings={siteSettings}
-        defaultServiceId={demoDefaultServiceId}
-        onOpenPrivacyNotice={() => setLegalModalTab('privacy')}
-      />
-
-      <AdminLeadsDrawer
-        isOpen={adminDrawerOpen}
-        onClose={() => setAdminDrawerOpen(false)}
-        leads={leads}
-        partners={partners}
-        initialTab={adminDrawerTab}
-        onUpdateStatus={handleUpdateLeadStatus}
-        onUpdatePriority={handleUpdateLeadPriority}
-        onUpdatePartnerStatus={handleUpdatePartnerStatus}
-        onSendLeadEmail={handleSendLeadEmail}
-        onClearLeads={handlePurgeDrawerLeads}
-        onClearPartners={handlePurgeDrawerPartners}
-        onClearAll={handlePurgeDrawerAll}
-      />
-
-      {user && !isAdmin && !isEmployee && (
-        <UserHistoryModal
-          isOpen={userHistoryOpen}
-          onClose={() => setUserHistoryOpen(false)}
-          leads={leads}
-          partners={partners}
-          onRequestNewDemo={() => handleOpenDemoModal(null, 'college-erp')}
-          onClearHistory={handleClearUserHistory}
-        />
+      {demoModalOpen && (
+        <Suspense fallback={null}>
+          <DemoRequestModal
+            isOpen={demoModalOpen}
+            onClose={() => {
+              setDemoModalOpen(false);
+              setSelectedCaseStudy(null);
+            }}
+            onDemoSubmitted={handleLeadSubmitted}
+            caseStudy={selectedCaseStudy}
+            services={publicServices}
+            siteSettings={siteSettings}
+            defaultServiceId={demoDefaultServiceId}
+            onOpenPrivacyNotice={() => setLegalModalTab('privacy')}
+          />
+        </Suspense>
       )}
 
-      <PartnerPortalModal
-        isOpen={partnerModalOpen}
-        onClose={() => setPartnerModalOpen(false)}
-        onPartnerSubmitted={handlePartnerSubmitted}
-        onOpenPrivacyNotice={() => setLegalModalTab('privacy')}
-      />
+      {adminDrawerOpen && (
+        <Suspense fallback={null}>
+          <AdminLeadsDrawer
+            isOpen={adminDrawerOpen}
+            onClose={() => setAdminDrawerOpen(false)}
+            leads={leads}
+            partners={partners}
+            initialTab={adminDrawerTab}
+            onUpdateStatus={handleUpdateLeadStatus}
+            onUpdatePriority={handleUpdateLeadPriority}
+            onUpdatePartnerStatus={handleUpdatePartnerStatus}
+            onSendLeadEmail={handleSendLeadEmail}
+            onClearLeads={handlePurgeDrawerLeads}
+            onClearPartners={handlePurgeDrawerPartners}
+            onClearAll={handlePurgeDrawerAll}
+          />
+        </Suspense>
+      )}
 
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        defaultMode={authDefaultMode}
-        initialEmail={authInitialEmail}
-        initialResetCode={authResetCode}
-        initialResetVerified={authResetVerified}
-        onClearResetParams={clearAuthResetParams}
-      />
+      {user && !isAdmin && !isEmployee && userHistoryOpen && (
+        <Suspense fallback={null}>
+          <UserHistoryModal
+            isOpen={userHistoryOpen}
+            onClose={() => setUserHistoryOpen(false)}
+            leads={leads}
+            partners={partners}
+            onRequestNewDemo={() => handleOpenDemoModal(null, 'college-erp')}
+            onClearHistory={handleClearUserHistory}
+          />
+        </Suspense>
+      )}
 
-      <SettingsModal
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-      />
+      {partnerModalOpen && (
+        <Suspense fallback={null}>
+          <PartnerPortalModal
+            isOpen={partnerModalOpen}
+            onClose={() => setPartnerModalOpen(false)}
+            onPartnerSubmitted={handlePartnerSubmitted}
+            onOpenPrivacyNotice={() => setLegalModalTab('privacy')}
+          />
+        </Suspense>
+      )}
 
-      <AccountModal
-        isOpen={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        userActivityCount={userActivityCount}
-        onOpenUserHistory={() => {
-          if (user && !isAdmin && !isEmployee) setUserHistoryOpen(true);
-        }}
-        onOpenAdminConsole={() => navigateToPath('/admin')}
-        onOpenEmployeePortal={() => navigateToPath('/employee')}
-        leads={leads}
-        partners={partners}
-        onOpenPrivacyLegal={(tab) => setLegalModalTab(tab)}
-        siteConsent={siteConsent}
-        onUpdateSiteConsent={handleSaveSiteConsent}
-      />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            defaultMode={authDefaultMode}
+            initialEmail={authInitialEmail}
+            initialResetCode={authResetCode}
+            initialResetVerified={authResetVerified}
+            onClearResetParams={clearAuthResetParams}
+          />
+        </Suspense>
+      )}
 
-      <PrivacyLegalModal
-        isOpen={legalModalTab !== null}
-        initialTab={legalModalTab || 'privacy'}
-        onClose={() => setLegalModalTab(null)}
-      />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+          />
+        </Suspense>
+      )}
+
+      {accountOpen && (
+        <Suspense fallback={null}>
+          <AccountModal
+            isOpen={accountOpen}
+            onClose={() => setAccountOpen(false)}
+            userActivityCount={userActivityCount}
+            onOpenUserHistory={() => {
+              if (user && !isAdmin && !isEmployee) setUserHistoryOpen(true);
+            }}
+            onOpenAdminConsole={() => navigateToPath('/admin')}
+            onOpenEmployeePortal={() => navigateToPath('/employee')}
+            leads={leads}
+            partners={partners}
+            onOpenPrivacyLegal={(tab) => setLegalModalTab(tab)}
+            siteConsent={siteConsent}
+            onUpdateSiteConsent={handleSaveSiteConsent}
+          />
+        </Suspense>
+      )}
+
+      {legalModalTab !== null && (
+        <Suspense fallback={null}>
+          <PrivacyLegalModal
+            isOpen={legalModalTab !== null}
+            initialTab={legalModalTab || 'privacy'}
+            onClose={() => setLegalModalTab(null)}
+          />
+        </Suspense>
+      )}
 
       <PrivacyConsentBanner
         isOpen={consentBannerForcedOpen}
